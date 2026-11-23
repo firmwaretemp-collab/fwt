@@ -173,6 +173,28 @@ CREATE UNIQUE INDEX IF NOT EXISTS complexity_level_firmware_names_ci
 ALTER TABLE classifications
   ADD COLUMN IF NOT EXISTS firmware_names TEXT[] NOT NULL DEFAULT '{}';
 
+-- firmware name + version is one global catalog; complexity level is only a tag
+ALTER TABLE complexity_level_firmware_names
+  ADD COLUMN IF NOT EXISTS version_code VARCHAR(100) NOT NULL DEFAULT '';
+
+ALTER TABLE complexity_level_firmware_names
+  ALTER COLUMN complexity_level_id DROP NOT NULL;
+
+-- collapse legacy name duplicates across levels before reindexing; no-op once the unique index exists
+DELETE FROM complexity_level_firmware_names a
+USING complexity_level_firmware_names b
+WHERE a.id > b.id
+  AND lower(a.name) = lower(b.name)
+  AND lower(a.version_code) = lower(b.version_code);
+
+DROP INDEX IF EXISTS complexity_level_firmware_names_ci;
+CREATE UNIQUE INDEX IF NOT EXISTS complexity_level_firmware_names_ci
+  ON complexity_level_firmware_names (lower(name), lower(version_code));
+
+-- one firmware name/version per work order
+ALTER TABLE work_orders
+  ADD COLUMN IF NOT EXISTS firmware_version_id INT REFERENCES complexity_level_firmware_names(id) ON DELETE SET NULL;
+
 
 -- ESTIMATION FOR ANLYZING
 CREATE TABLE IF NOT EXISTS item_estimations (
@@ -226,8 +248,13 @@ CREATE TABLE IF NOT EXISTS kb_items (
 );
 
 -- assist_kb_id FK (kb_items created after classifications)
-ALTER TABLE classifications
-  ADD CONSTRAINT classifications_assist_kb_id_fkey FOREIGN KEY (assist_kb_id) REFERENCES kb_items(id) ON DELETE SET NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'classifications_assist_kb_id_fkey') THEN
+    ALTER TABLE classifications
+      ADD CONSTRAINT classifications_assist_kb_id_fkey FOREIGN KEY (assist_kb_id) REFERENCES kb_items(id) ON DELETE SET NULL;
+  END IF;
+END $$;
 
 -- KB corpus version (single row id=1): reuse gate for incremental analyze + cache key
 CREATE TABLE IF NOT EXISTS kb_corpus_version (

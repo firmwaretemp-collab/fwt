@@ -7,7 +7,7 @@ const kbRepository = require('../../repositories/kbRepository');
 const productionRepository = require('../../repositories/productionRepository');
 const woItemRepository = require('../../repositories/woItemRepository');
 const grantStatusRepository = require('../../repositories/grantStatusRepository');
-const { calculateEta } = require('../../utils/workingDays');
+const dateService = require('../dateService');
 const classificationEmailService = require('../classificationEmailService');
 
 const { ApiError } = require('../../middleware/errorHandler');
@@ -237,10 +237,7 @@ const assignWorkOrderCoder = async (id, { coder_id, user_id, ip_address }) => {
     return { ...wo, assigned_at: null, estimated_completion_date: null };
   }
 
-  const { total_work_hours: totalWorkHours } =
-    await grantStatusRepository.getCoderQueueHours(coderId, wo.assigned_at, id);
-  const estimatedCompletionDate = calculateEta(wo.assigned_at, totalWorkHours);
-  await grantStatusRepository.setEstimatedCompletion(id, estimatedCompletionDate);
+  const estimatedCompletionDate = await dateService.recalculateEta(id);
   if (existing.assigned_coder_id == null) {
     await classificationEmailService.sendClassificationComplete(id);
   }

@@ -140,7 +140,7 @@ const validateItemUpdate = (req, res, next) => {
 };
 
 const validateReview = (req, res, next) => {
-  const { complexity_level_id, keywords, notes, semantic_assist_response, firmware_names } = req.body || {};
+  const { complexity_level_id, keywords, notes, semantic_assist_response, firmware_names, firmware_version } = req.body || {};
   const errors = [];
 
   if (!Number.isInteger(complexity_level_id)) {
@@ -165,6 +165,12 @@ const validateReview = (req, res, next) => {
     if (firmware_names.some((name) => typeof name !== 'string' || name.length > 200)) {
       errors.push('each firmware name must be a string of max 200 characters');
     }
+  }
+
+  if (firmware_version !== undefined && firmware_version !== null && typeof firmware_version !== 'string') {
+    errors.push('firmware_version must be a string');
+  } else if (typeof firmware_version === 'string' && firmware_version.length > 100) {
+    errors.push('firmware_version must be at most 100 characters');
   }
 
   if (errors.length > 0) {

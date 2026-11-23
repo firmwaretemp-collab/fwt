@@ -65,7 +65,7 @@ const findAll = async ({ page = 1, limit = 15, search = '', status = '', machine
      added new relation: to groupWO to get and store ids*/
     `SELECT wo.id, wo.wo_number, wo.title, wo.customer, wo.status,
             wo.revision, wo.created_by, wo.assigned_coder_id, wo.created_at, wo.updated_at,
-             wo.assigned_at, wo.estimated_completion_date,
+             wo.assigned_at, wo.estimated_completion_date, wo.firmware_version_id,
             u.full_name AS created_by_name,
             COUNT(woi.id)::int AS item_count,
             COALESCE(MAX(COALESCE(ie.total_hours, 0)), 0) AS total_estimated_hours,
@@ -114,7 +114,8 @@ const findById = async (id) => {
   const result = await pool.query(
     `SELECT wo.id, wo.wo_number, wo.title, wo.customer, wo.status, wo.notes,
             wo.revision, wo.created_by, wo.assigned_coder_id, wo.created_at, wo.updated_at,
-             wo.assigned_at, wo.estimated_completion_date,
+             wo.assigned_at, wo.estimated_completion_date, wo.firmware_version_id,
+             fv.name as firmware_name, fv.version_code as firmware_version,
             u.full_name AS created_by_name, assigned.full_name as assigned_coder_name,
              COALESCE((SELECT MAX(COALESCE(ie.total_hours, 0))
                        FROM work_order_items woi
@@ -123,6 +124,7 @@ const findById = async (id) => {
      FROM work_orders wo
      LEFT JOIN users u ON u.id = wo.created_by
      left join users assigned on assigned.id = wo.assigned_coder_id
+     left join complexity_level_firmware_names fv ON fv.id = wo.firmware_version_id
      WHERE wo.id = $1`,
     [id]
   );
@@ -285,7 +287,10 @@ const reviseWithGroups = async ({ id, customer, groups, items, revision }) => {
 
     const woResult = await client.query(
       `UPDATE work_orders
-       SET customer = $2, revision = $3, status = 'ANALYZED', updated_at = NOW()
+       SET customer = $2, revision = $3, status = 'ANALYZED',
+       completion_email_sent_at = NULL,
+       firmware_version_id = NULL,
+       updated_at = NOW()
        WHERE id = $1
        RETURNING *`,
       [id, customer, revision]
@@ -500,9 +505,13 @@ const findClassificationEmailDataByWorkOrderId = async (workOrderId) => {
   const wo = await pool.query(
     `SELECT wo.id, wo.wo_number, wo.customer,
      wo.created_by, wo.estimated_completion_date::text AS estimated_completion_date,
+     wo.status, wo.assigned_coder_id,
+     wo.completion_email_sent_at::text AS completion_email_sent_at,
+     fv.name AS firmware_name, fv.version_code AS firmware_version,
             u.email AS created_by_email, u.full_name AS created_by_name
      FROM work_orders wo
      LEFT JOIN users u ON u.id = wo.created_by
+     LEFT JOIN complexity_level_firmware_names fv ON fv.id = wo.firmware_version_id
      WHERE wo.id = $1`,
     [workOrderId]
   );
@@ -518,6 +527,16 @@ const findClassificationEmailDataByWorkOrderId = async (workOrderId) => {
     [workOrderId]
   );
   return { workOrder: wo.rows[0] || null, items: items.rows };
+};
+
+const setFirmwareVersion = async (workOrderId, firmwareVersionId) => {
+  const result = await pool.query(
+    `UPDATE work_orders SET firmware_version_id = $2
+     WHERE id = $1 AND firmware_version_id IS NULL
+     RETURNING id`,
+    [workOrderId, firmwareVersionId]
+  );
+  return result.rows[0] || null;
 };
 
 module.exports = {
@@ -542,4 +561,5 @@ module.exports = {
   claimClassificationEmail,
   releaseClassificationEmailClaim,
   findClassificationEmailDataByWorkOrderId,
+  setFirmwareVersion,
 };

@@ -135,6 +135,8 @@ export default function WorkOrderDetail() {
         items={items}
         totalEstimatedHours={wo.total_estimated_hours}
         groups={groups}
+        firmwareName={wo.firmware_name}
+        firmwareVersion={wo.firmware_version}
         canEdit={canEdit}
         itemsEditable={itemsEditable}
         canCorrectDecisions={isCoder && !blockedByAssignment && !['PRODUCTION', 'READY_TO_CLOSE', 'COMPLETED'].includes(wo.status)}

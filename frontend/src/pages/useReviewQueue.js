@@ -10,10 +10,12 @@ export default function useReviewQueue() {
   const [assistResponses, setAssistResponses] = useState({});
   const [keywordInputs, setKeywordInputs] = useState({});
   const [firmwareNames, setFirmwareNames] = useState({});
+  const [firmwareVersions, setFirmwareVersions] = useState({});
   const firmwareNamesFor = (item) => {
     const raw = firmwareNames[item.item_id] ?? (item.firmware_names || []).join(', ');
     return raw.split(',').map((value) => value.trim()).filter(Boolean);
   };
+  const firmwareVersionFor = (item) => firmwareVersions[item.item_id]?.trim() || '';
   const [reviewing, setReviewing] = useState(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -49,6 +51,7 @@ export default function useReviewQueue() {
         keywords: keywordInputs[item.item_id]?.trim() || undefined,
         semantic_assist_response: item.assist_kb_code ? (assistResponses[item.item_id] || item.assist_response || undefined) : undefined,
         firmware_names: firmwareNamesFor(item),
+        firmware_version: firmwareVersionFor(item) || undefined,
       });
       setItems((current) => {
         const remaining = current.filter((currentItem) => currentItem.item_id !== item.item_id);
@@ -90,8 +93,9 @@ export default function useReviewQueue() {
 
 const canConfirm = (item) => {
   const selected = levels.find((level) => String(level.id) === String(selections[item.item_id]));
-  const needsName = selected && selected.code !== 'L0';
-  return !!(selections[item.item_id] && !assistPending(item) && (!needsName || firmwareNamesFor(item).length > 0));
+  const needsFirmware = selected && selected.code !== 'L0';
+  return !!(selections[item.item_id] && !assistPending(item)
+    && (!needsFirmware || (firmwareNamesFor(item).length > 0 && firmwareVersionFor(item).length > 0)));
 };
 
   return {
@@ -110,6 +114,8 @@ const canConfirm = (item) => {
     setKeywordInputs,
     firmwareNames,
     setFirmwareNames,
+    firmwareVersions,
+    setFirmwareVersions,
     reviewing,
     review,
     setError,

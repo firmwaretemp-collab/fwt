@@ -1,11 +1,12 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import StatusBadge from '../StatusBadge';
-import { reviewReasonLabel, blockReasonLabel } from '../../lib/reviewLabels';
 
 export default function WOEstimationPreview({
   items,
   totalEstimatedHours,
   groups,
+  firmwareName,
+  firmwareVersion,
   canEdit,
   itemsEditable,
   canCorrectDecisions,
@@ -30,12 +31,8 @@ export default function WOEstimationPreview({
 }) {
   const editable = canEdit && itemsEditable;
   const showActions = editable || canCorrectDecisions;
-  // A work order holds exactly one machine model, so it belongs in the header rather than
-  // repeated down a column that is null for every WO-level item anyway.
   const woModel = groups && groups[0] ? groups[0].machine_model_code : null;
 
-  // Counts the analyze endpoint used to return in analysis.summary, derived from the
-  // items already loaded with the work order.
   const summary = {
     total_items: items.length,
     firmware_items: items.filter((i) => i.fw_related === true).length,
@@ -114,15 +111,14 @@ export default function WOEstimationPreview({
             <th>Hours</th>
             <th>Qty</th>
             <th>Status</th>
-            <th>Review</th>
-            <th>Assistance</th>
+            <th>Name</th>
+            <th>Version</th>
             {showActions && <th>Actions</th>}
           </tr>
         </thead>
         <tbody>
           {items.map((r) => {
             const inReview = r.classification_status === 'CODER_REVIEW';
-            const marginPct = r.assist_semantic_margin != null ? `${(Number(r.assist_semantic_margin) * 100).toFixed(1)}` : null;
             return (
             <tr key={r.id}>
               <td>{r.title}</td>
@@ -139,17 +135,8 @@ export default function WOEstimationPreview({
               </td>
               <td>{r.quantity || '-'}</td>
               <td><StatusBadge status={r.classification_status} /></td>
-              <td>
-                {inReview
-                  ? (reviewReasonLabel(r.review_reason) || r.classification_reason || '-')
-                  : '-'}
-              </td>
-              
-              <td>
-                {inReview && r.assist_match_score != null
-                  ? `${r.assist_match_score}% sim${marginPct != null ? ` · margin ${marginPct}` : ''}`
-                  : '-'}
-              </td>
+              <td>{firmwareName || '-'}</td>
+              <td>{firmwareVersion || '-'}</td>
               {showActions && (
                 <td>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>

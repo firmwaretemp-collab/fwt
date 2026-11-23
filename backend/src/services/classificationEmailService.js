@@ -1,7 +1,6 @@
 const workOrderRepository = require('../repositories/workOrderRepository');
 const template = require('../templates/classificationReady');
 const emailService = require('./emailService');
-const emailActionService = require('./emailActionService');
 
 const sendClassificationComplete = async (workOrderId) => {
   console.log('[classification email] start', { workOrderId });
@@ -48,37 +47,44 @@ const sendClassificationComplete = async (workOrderId) => {
       return;
     }
 
-    if (!(await workOrderRepository.canSendClassificationEmail(workOrderId))) return;
-
-    claimedAt = await workOrderRepository.claimClassificationEmail(workOrderId);
-    if (!claimedAt) return;
-
-    const actionUrl = await emailActionService.createRequestWorkOrderUrl({
-      work_order_id: workOrder.id,
-      user_id: workOrder.created_by,
-    });
-    if (!actionUrl) {
-      console.warn('[classification email] skipped: work order is not analyzed or creator is not the owner', {
-        workOrderId,
+    if (!(await workOrderRepository.canSendClassificationEmail(workOrderId))) {
+      console.warn('[classification email] skipped: send gate fail', {
+        workOrderId, status: workOrder.status, assignedCoderId: workOrder.assigned_coder_id, estimatedCompletionDate: workOrder.estimated_completion_date, completionEmailSentAt: workOrder.completion_email_sent_at,
       });
-      await releaseClaim();
+     return;
+    }
+    claimedAt = await workOrderRepository.claimClassificationEmail(workOrderId);
+    if (!claimedAt) {
+      console.warn('[classification email] skipped: claim is taken', {workOrderId});
       return;
     }
+    // const actionUrl = await emailActionService.createRequestWorkOrderUrl({
+    //   work_order_id: workOrder.id,
+    //   user_id: workOrder.created_by,
+    // });
+    // if (!actionUrl) {
+    //   console.warn('[classification email] skipped: work order is not analyzed or creator is not the owner', {
+    //     workOrderId,
+    //   });
+    //   await releaseClaim();
+    //   return;
+    // }
 
-    console.log('[classification email] sending', {
-      workOrderId,
-      woNumber: workOrder.wo_number,
-      customer: workOrder.customer,
-      recipient: workOrder.created_by_email,
-      itemCount: items.length,
-    });
+    // console.log('[classification email] sending', {
+    //   workOrderId,
+    //   woNumber: workOrder.wo_number,
+    //   customer: workOrder.customer,
+    //   recipient: workOrder.created_by_email,
+    //   itemCount: items.length,
+    // });
 
     const templateData = {
       wo_number: workOrder.wo_number,
       customer: workOrder.customer,
       work_order_id: workOrder.id,
-      action_url: actionUrl,
       estimated_completion_date: workOrder.estimated_completion_date,
+      firmware_name: workOrder.firmware_name,
+      firmware_version: workOrder.firmware_version,
       items,
     };
 

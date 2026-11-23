@@ -68,15 +68,9 @@ const NAV_ITEMS = [
   {
     to: '/audit-log',
     label: 'History Log',
-    roles: ['ADMIN', 'PM', 'CODER'],
+    roles: ['ADMIN', 'CODER'],
     icon: <List size={16} strokeWidth={1.5} />,
   },
-  // {
-  //   to: '/reports/quarterly',
-  //   label: 'Quarterly Report',
-  //   roles: ['PM', 'ADMIN', 'CODER'],
-  //   icon: <CalendarRange size={16} strokeWidth={1.5} />,
-  // },
  
  
 ];
@@ -152,7 +146,7 @@ export default function Layout() {
       <aside className="sidebar">
 
         <div className="sidebar-header">
-          <div className="brand"> {collapsed ? 'CFR' : 'Customization Firmware'}
+          <div className="brand"> {collapsed ? 'FCW' : 'Firmware Customization Web'}
           </div>
 
           <button

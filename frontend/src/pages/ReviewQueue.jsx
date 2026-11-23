@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useValueToast } from '../components/Toast';
 import { Link } from 'react-router-dom';
 import useReviewQueue from './useReviewQueue';
@@ -12,13 +13,17 @@ export default function ReviewQueue() {
     assistResponses, acceptAssist, ignoreAssist, assistPending, canConfirm,
     keywordInputs, setKeywordInputs,
     firmwareNames, setFirmwareNames,
+    firmwareVersions, setFirmwareVersions,
     reviewing, review,
     page, setPage, totalPages,
   } = useReviewQueue();
   useValueToast(error);
+  const [openNameFor, setOpenNameFor] = useState(null);
+  const [openVersionFor, setOpenVersionFor] = useState(null);
 
   if (loading) return <div>Loading...</div>;
   if (error) return <div className="text-muted">Review queue unavailable.</div>;
+  const firmwareVersionOptions = [...new Set(levels.flatMap((level) => level.firmware_versions || []))];
 
   return (
     <div>
@@ -37,6 +42,7 @@ export default function ReviewQueue() {
               <th>Complexity</th>
               <th>Action</th>
               <th>Firmware Name</th>
+              <th>Firmware Version</th>
             </tr>
           </thead>
           <tbody>
@@ -46,6 +52,7 @@ export default function ReviewQueue() {
                 (level) => String(level.id) === String(item.assist_complexity_level_id)
               );
               const score = Math.round((Number(item.assist_match_score) || 0) * 100);
+              const nameOptions = levels.find((level) => String(level.id) === String(selections[item.item_id]))?.firmware_names || [];
 
               return (
               <tr key={item.item_id}>
@@ -132,14 +139,56 @@ export default function ReviewQueue() {
                     className="filter-input"
                     placeholder='firmware name'
                     maxLength={1000}
-                    list={`firmware-options-${item.item_id}`}
                     value={firmwareNames[item.item_id] ?? (item.firmware_names || []).join(', ')}
                     onChange={(event) => setFirmwareNames({ ...firmwareNames, [item.item_id]: event.target.value })}
+                    onFocus={() => setOpenNameFor(item.item_id)}
+                    onBlur={() => setOpenNameFor(null)}
                   />
-                  <datalist id={`firmware-options-${item.item_id}`}>
-                    {(levels.find((level) => String(level.id) === String(selections[item.item_id]))?.firmware_names || [])
-                      .map((name) => <option key={name} value={name} />)}
-                  </datalist>
+                  {openNameFor === item.item_id && nameOptions.length > 0 && (
+                    <div className="firmware-options">
+                      {nameOptions.map((name) => (
+                        <button
+                          key={name}
+                          type="button"
+                          className="firmware-option"
+                          onMouseDown={() => {
+                            setFirmwareNames({ ...firmwareNames, [item.item_id]: name });
+                            setOpenNameFor(null);
+                          }}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </td>
+                <td>
+                  <input
+                    className="filter-input"
+                    placeholder='firmware version'
+                    maxLength={100}
+                    value={firmwareVersions[item.item_id] ?? ''}
+                    onChange={(event) => setFirmwareVersions({ ...firmwareVersions, [item.item_id]: event.target.value })}
+                    onFocus={() => setOpenVersionFor(item.item_id)}
+                    onBlur={() => setOpenVersionFor(null)}
+                  />
+                  {openVersionFor === item.item_id && firmwareVersionOptions.length > 0 && (
+                    <div className="firmware-options">
+                      {firmwareVersionOptions.map((version) => (
+                        <button
+                          key={version}
+                          type="button"
+                          className="firmware-option"
+                          onMouseDown={() => {
+                            setFirmwareVersions({ ...firmwareVersions, [item.item_id]: version });
+                            setOpenVersionFor(null);
+                          }}
+                        >
+                          {version}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </td>
               </tr>
               );

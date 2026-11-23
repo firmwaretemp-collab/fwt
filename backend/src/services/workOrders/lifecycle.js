@@ -13,6 +13,7 @@ const auditService = require('../auditService');
 const notificationService = require('../notificationService');
 const classificationService = require('../classificationService');
 const classificationEmailService = require('../classificationEmailService');
+const dateService = require('../dateService');
 
 const classifyFlow = require('../classifyFlow');
 const telemetry = require('../classifyTelemetry');
@@ -331,6 +332,7 @@ const analyzeWorkOrder = async (work_order_id, { user_id, roles, ip_address }) =
   }
 
   await workOrderRepository.update(work_order_id, { status: 'ANALYZED' });
+  await dateService.recalculateEta(work_order_id);
 
   await auditService.log({
     user_id,

@@ -1,4 +1,5 @@
 const workOrderRepository = require('../repositories/workOrderRepository');
+const complexityRepository = require('../repositories/complexityRepository');
 const woItemRepository = require('../repositories/woItemRepository');
 const classificationRepository = require('../repositories/classificationRepository');
 const estimationRepository = require('../repositories/estimationRepository');
@@ -13,8 +14,9 @@ const { ApiError } = require('../middleware/errorHandler');
 const { buildKeywords } = require('../utils/tokenPolicy');
 const { verifyAssignedCoder } = require('./workOrders/guards');
 const classificationEmailService = require('./classificationEmailService');
+const dateService = require('./dateService');
 
-const reviewItem = async (itemId, { complexity_level_id, notes, keywords, semantic_assist_response, user_id, roles, ip_address, firmware_names }) => {
+const reviewItem = async (itemId, { complexity_level_id, notes, keywords, semantic_assist_response, user_id, roles, ip_address, firmware_names, firmware_version }) => {
   const item = await woItemRepository.findItemWithWorkOrder(itemId);
   if (!item) {
     throw new ApiError(404, 'Work order item not found');
@@ -52,6 +54,10 @@ const reviewItem = async (itemId, { complexity_level_id, notes, keywords, semant
   if (isFirmware && !firmwareNames.length) {
     throw new ApiError(400, 'firmware_names is required for firmware items (L1-L5)');
   }
+  const firmwareVersion = typeof firmware_version === 'string' ? firmware_version.trim() : '';
+  if (isFirmware && !firmwareVersion) {
+    throw new ApiError(400, 'firmware_version is required for firmware items (L1-L5)');
+  }
   const reason = notes?.trim()
     ? `Coder review: ${notes?.trim()}`
     : `Coder review confirmed ${level.code} (${level.name})`;
@@ -76,10 +82,21 @@ const reviewItem = async (itemId, { complexity_level_id, notes, keywords, semant
     throw new ApiError(409, 'Item review was already completed; reload the queue');
   }
 
+  // shortcut: first firmware-reviewed item sets the WO firmware; later items do not overwrite it
+  if (isFirmware && !wo.firmware_version_id) {
+    const firmware = await complexityRepository.upsertFirmwareVersion({
+      complexityLevelId: level.id,
+      name: firmwareNames[0],
+      versionCode: firmwareVersion,
+    });
+    await workOrderRepository.setFirmwareVersion(item.work_order_id, firmware.id);
+  }
+
   const estimation = await estimationService.createOrUpdateEstimation({
     work_order_item_id: itemId,
     complexity_level_id: level.id,
   });
+  await dateService.recalculateEta(item.work_order_id);
 
   const learnedKbItem = await kbRepository.upsertCoderLearning({
     item_id: item.id,
@@ -192,6 +209,7 @@ const correctReviewedItem = async (itemId, { complexity_level_id, reason, user_i
     },
     ip_address,
   });
+  await dateService.recalculateEta(correction.item.work_order_id);
 
   return {
     item_id: Number(itemId),

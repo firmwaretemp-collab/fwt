@@ -5,13 +5,16 @@ const findAll = async () => {
     `SELECT cl.id, cl.code, cl.name, cl.description,
             cl.requirement_review_h, cl.code_development_h, cl.peer_review_fixing_h,
             cl.bench_testing_h, cl.unit_testing_h, cl.total_hours, cl.is_active,
-            COALESCE(fn.firmware_names, '{}') AS firmware_names
+            COALESCE((
+              SELECT array_agg(name ORDER BY lower(name))
+              FROM (SELECT DISTINCT name FROM complexity_level_firmware_names WHERE is_active) f
+            ), '{}') AS firmware_names,
+            coalesce((
+            select array_agg(version_code order by lower(version_code))
+            from (select distinct version_code from complexity_level_firmware_names
+            where is_active and version_code <> '')
+            fv), '{}') as firmware_versions
      FROM complexity_levels cl
-     LEFT JOIN LATERAL (
-       SELECT array_agg(name ORDER BY lower(name)) AS firmware_names
-       FROM complexity_level_firmware_names
-       WHERE complexity_level_id = cl.id AND is_active
-     ) fn ON TRUE
      ORDER BY cl.id`
   );
   return result.rows;
@@ -81,4 +84,16 @@ const remove = async (id) => {
   return result.rows[0] || null;
 };
 
-module.exports = { findAll, findById, findByCode, create, update, remove };
+const upsertFirmwareVersion = async ({ complexityLevelId = null, name, versionCode }) => {
+  const result = await pool.query(
+    `INSERT INTO complexity_level_firmware_names (complexity_level_id, name, version_code)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (lower(name), lower(version_code))
+     DO UPDATE SET name = EXCLUDED.name
+     RETURNING id, name, version_code`,
+    [complexityLevelId, name, versionCode]
+  );
+  return result.rows[0];
+};
+
+module.exports = { findAll, findById, findByCode, create, update, remove, upsertFirmwareVersion };
