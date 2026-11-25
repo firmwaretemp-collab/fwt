@@ -9,7 +9,12 @@ import StatusBadge from '../components/StatusBadge';
 const ACTIONABLE = ['CODER_REVIEW', 'CLASSIFIED', 'NON_FIRMWARE'];
 
 export default function PendingReview() {
-  const { items, error, loading, page, setPage, totalPages } = usePendingReview();
+  const {
+    items, error, loading, page, setPage, totalPages,
+    woFilter, setWoFilter,
+    versionFilter, setVersionFilter,
+    firmwareVersionOptions,
+  } = usePendingReview();
   useValueToast(error);
 
   if (loading) return <div>Loading...</div>;
@@ -18,16 +23,34 @@ export default function PendingReview() {
   return (
     <div>
       <h1>Review Status</h1>
+      <div className="mb-12" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+        <input
+          className="filter-input"
+          placeholder="Filter WO number or firmware names"
+          value={woFilter}
+          onChange={(event) => { setWoFilter(event.target.value); setPage(1); }}
+        />
+        <select
+          className="filter-control"
+          value={versionFilter}
+          onChange={(event) => { setVersionFilter(event.target.value); setPage(1); }}
+        >
+          <option value="">All firmware versions</option>
+          {firmwareVersionOptions.map((version) => <option key={version} value={version}>{version}</option>)}
+        </select>
+      </div>
       {items.length === 0 ? (
         <div className="panel text-muted">No items in the review pipeline.</div>
       ) : (
-        <div className="table-scroll">
+        <div className="table-scroll mt-8">
         <table>
           <thead>
             <tr>
               <th>Work Order</th>
               <th>Model</th>
-              <th>Title</th>
+              <th>Customize Items</th>
+              <th>Firmware name</th>
+              <th>Firmware version</th>
               <th>Suggestion</th>
               <th>Status</th>
             </tr>
@@ -40,7 +63,8 @@ export default function PendingReview() {
                   {[item.machine_model_code].filter(Boolean).join(' / ') || '-'}
                 </td>
                 <td>{item.title}</td>
-                
+                <td style={{ whiteSpace: 'nowrap' }}>{item.work_order_firmware_name || '-'}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{item.work_order_firmware_version || '-'}</td>
                 <td>
                   {item.assist_kb_code ? (
                     <div style={{ fontSize: 12, minWidth: 200 }}>

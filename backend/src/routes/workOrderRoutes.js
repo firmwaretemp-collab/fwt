@@ -67,7 +67,7 @@ router.put('/items/:itemId/review-correction', authorize('CODER'), requireIntege
 
 router.get('/', authorize('PM', 'CODER'), workOrderController.list);
 router.get('/review-queue', authorize('CODER'), workOrderController.reviewQueue);
-router.get('/pending-review', authorize('PM'), workOrderController.pendingReview);
+router.get('/pending-review', authorize('PM', 'CODER'), workOrderController.pendingReview);
 router.post('/', authorize('PM', 'ADMIN'), validateWorkOrderCreate, workOrderController.create);
 router.post('/upload', authorize('PM'), uploadPdf.single('file'), uploadController.previewWorkOrder);
 router.post('/upload/confirm', authorize('PM'), uploadController.confirmUploadWorkOrder);

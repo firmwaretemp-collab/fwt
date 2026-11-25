@@ -56,15 +56,15 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route element={<RoleRoute roles={['PM', 'CODER', 'ADMIN']} />}>
           <Route path="/work-orders" element={<WorkOrderList />} />
+          <Route path="/pending-review" element={<PendingReview />} />
+          <Route path="/reports/quarterly" element={<QuarterlyReport />} />
+          <Route path="/reports/historical" element={<HistoricalReport />} />
+          <Route path="/work-orders/:id" element={<WorkOrderDetail />} />
         </Route>
         <Route element={<RoleRoute roles={['PM', 'ADMIN']} />}>
           <Route path="/work-orders/new" element={<WorkOrderCreate />} />
           <Route path="/work-orders/:id/edit" element={<WorkOrderCreate />} />
-          <Route path="/pending-review" element={<PendingReview />} />
           {/* <Route path="/work-orders/upload" element={<WorkOrderUpload/>}/> */}
-        </Route>
-        <Route element={<RoleRoute roles={['PM', 'CODER', 'ADMIN']} />}>
-          <Route path="/work-orders/:id" element={<WorkOrderDetail />} />
         </Route>
         <Route path="/complexity-levels" element={<ComplexityLevels />} />
         <Route path="/knowledge-base" element={<KnowledgeBase />} />
@@ -74,10 +74,7 @@ export default function App() {
         <Route element={<RoleRoute roles={['ADMIN', 'PM', 'CODER']} />}>
           <Route path="/audit-log" element={<AuditLog />} />
         </Route>
-        <Route element={<RoleRoute roles={['PM', 'CODER', 'ADMIN']} />}>
-          <Route path="/reports/quarterly" element={<QuarterlyReport />} />
-          <Route path="/reports/historical" element={<HistoricalReport />} />
-        </Route>
+      
         <Route element={<RoleRoute roles={['ADMIN']} />}>
           <Route path='/email-import' element={<EmailImport/>}/>
           <Route path="/machine-models" element={<MachineModels />} />

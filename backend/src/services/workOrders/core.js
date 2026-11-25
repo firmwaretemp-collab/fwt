@@ -39,9 +39,14 @@ const listCoderReviewQueue = async ({ page = 1, limit = 15 } = {}) => {
   return paginatedPayload(res.items.map(({ total, ...rest }) => rest), res.total, parsedPage, parsedLimit);
 };
 
-const listPendingReviewQueue = async ({ page = 1, limit = 15 } = {}) => {
+const listPendingReviewQueue = async ({ page = 1, limit = 15, wo = '', firmwareVersion = '' } = {}) => {
   const { page: parsedPage, limit: parsedLimit } = validatePagination(page, limit);
-  const res = await workOrderRepository.findPendingReviewQueue({ page: parsedPage, limit: parsedLimit });
+  const res = await workOrderRepository.findPendingReviewQueue({
+    page: parsedPage,
+    limit: parsedLimit,
+    wo: typeof wo === 'string' ? wo.trim() : '',
+    firmwareVersion: typeof firmwareVersion === 'string' ? firmwareVersion.trim() : '',
+  });
   return paginatedPayload(res.items.map(({ total, ...rest }) => rest), res.total, parsedPage, parsedLimit);
 };
 

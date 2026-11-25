@@ -124,6 +124,7 @@ export default function WOStatusAccess({
                 </select>
               )}
             </div>
+            <div><span className='text-muted'>Complete Estimation:</span> {new Date(wo.estimated_completion_date).toLocaleDateString() || '-'}</div>
         </div>
       </div>
 

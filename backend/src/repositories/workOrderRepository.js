@@ -142,7 +142,9 @@ const findByWoNumber = async (woNumber) => {
 // Shared SELECT for the coder review queue and the PM pending-review view.
 const REVIEW_QUEUE_SQL = `
     SELECT woi.id AS item_id, woi.work_order_id, woi.work_order_group_id, woi.item_number, woi.title,
-            woi.description, wo.wo_number, wo.title AS work_order_title,
+            woi.description, wo.wo_number, wo.title AS work_order_title, wo.revision,
+            fv.name AS work_order_firmware_name,
+            fv.version_code AS work_order_firmware_version,
             (SELECT string_agg(DISTINCT mm2.model_code, '; ')
                FROM work_order_groups g2
                LEFT JOIN machine_model mm2 ON mm2.id = g2.machine_model_id
@@ -164,6 +166,7 @@ const REVIEW_QUEUE_SQL = `
      LEFT JOIN kb_items kb_s ON kb_s.id = c.assist_kb_id
      LEFT JOIN users assigned ON assigned.id = wo.assigned_coder_id
      LEFT JOIN users reviewer ON reviewer.id = c.reviewed_by
+     LEFT JOIN complexity_level_firmware_names fv ON fv.id = wo.firmware_version_id
 `;
 
 const findCoderReviewQueue = async ({ page = 1, limit = 15 } = {}) => {
@@ -177,12 +180,32 @@ const findCoderReviewQueue = async ({ page = 1, limit = 15 } = {}) => {
 };
 
 // PM view: items still waiting for a coder review plus the ones already reviewed.
-const findPendingReviewQueue = async ({ page = 1, limit = 15 } = {}) => {
+const findPendingReviewQueue = async ({
+  page = 1,
+  limit = 15,
+  wo = '',
+  firmwareVersion = '',
+} = {}) => {
+  const conditions = ["c.status IN ('CODER_REVIEW', 'CLASSIFIED', 'NON_FIRMWARE')"];
+  const params = [];
+
+  if (wo) {
+    params.push(`%${wo}%`);
+    conditions.push(`(wo.wo_number ILIKE $${params.length} OR fv.name ILIKE $${params.length})`);
+  }
+  if (firmwareVersion) {
+    params.push(firmwareVersion);
+    conditions.push(`lower(fv.version_code) = lower($${params.length})`);
+  }
+
+  params.push(limit, (page - 1) * limit);
+
   const result = await pool.query(
     `${REVIEW_QUEUE_SQL}
-     WHERE c.status IN ('CODER_REVIEW', 'CLASSIFIED', 'NON_FIRMWARE')
+     WHERE ${conditions.join(' AND ')}
      ORDER BY (c.status = 'CODER_REVIEW') DESC, c.created_at ASC, wo.id, woi.item_number
-     LIMIT $1 OFFSET $2`, [limit, (page - 1) * limit]
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
   );
   return { items: result.rows, total: result.rows[0] ? result.rows[0].total : 0 };
 };

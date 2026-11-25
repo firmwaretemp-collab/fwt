@@ -32,7 +32,7 @@ const NAV_ITEMS = [
   {
     to: '/pending-review',
     label: 'Custom Items Review',
-    roles: ['PM'],
+    roles: ['PM', 'ADMIN', 'CODER'],
     icon: <ClipboardCheck size={16} strokeWidth={1.5} />,
   },
   {

@@ -31,7 +31,12 @@ const reviewQueue = async (req, res, next) => {
 
 const pendingReview = async (req, res, next) => {
   try {
-    const data = await workOrderService.listPendingReviewQueue({ page: req.query.page, limit: req.query.limit });
+    const data = await workOrderService.listPendingReviewQueue({
+      page: req.query.page,
+      limit: req.query.limit,
+      wo: req.query.wo,
+      firmwareVersion: req.query.firmware_version,
+    });
     res.json({ success: true, message: 'Pending review queue retrieved', data });
   } catch (err) {
     next(err);

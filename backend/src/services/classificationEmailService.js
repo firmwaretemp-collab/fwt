@@ -58,25 +58,6 @@ const sendClassificationComplete = async (workOrderId) => {
       console.warn('[classification email] skipped: claim is taken', {workOrderId});
       return;
     }
-    // const actionUrl = await emailActionService.createRequestWorkOrderUrl({
-    //   work_order_id: workOrder.id,
-    //   user_id: workOrder.created_by,
-    // });
-    // if (!actionUrl) {
-    //   console.warn('[classification email] skipped: work order is not analyzed or creator is not the owner', {
-    //     workOrderId,
-    //   });
-    //   await releaseClaim();
-    //   return;
-    // }
-
-    // console.log('[classification email] sending', {
-    //   workOrderId,
-    //   woNumber: workOrder.wo_number,
-    //   customer: workOrder.customer,
-    //   recipient: workOrder.created_by_email,
-    //   itemCount: items.length,
-    // });
 
     const templateData = {
       wo_number: workOrder.wo_number,
