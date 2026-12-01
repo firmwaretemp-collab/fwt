@@ -54,26 +54,6 @@ const validateWorkOrderCreate = (req, res, next) => {
   next();
 };
 
-const validateWorkOrderUpdate = (req, res, next) => {
-  const { title, customer, status } = req.body || {};
-  const errors = [];
-
-  if (title !== undefined && (typeof title !== 'string' || !title.trim())) {
-    errors.push('title must be a non-empty string');
-  }
-  if (status !== undefined && !['ANALYZED', 'FINALIZED'].includes(status)) {
-    errors.push('status must be one of ANALYZED, FINALIZED');
-  }
-  if (customer !== undefined && typeof customer !== 'string') {
-    errors.push('customer must be a string');
-  }
-
-  if (errors.length > 0) {
-    return next(new ApiError(400, 'Validation failed', errors));
-  }
-  next();
-};
-
 const validateGroupCreate = (req, res, next) => {
   const { machine_model_id, serial_number } = req.body || {};
   const errors = [];
@@ -242,7 +222,6 @@ const validateWorkOrderNotes = (req, res, next) => {
 
 module.exports = {
   validateWorkOrderCreate,
-  validateWorkOrderUpdate,
   validateGroupCreate,
   validateGroupUpdate,
   validateItemCreate,

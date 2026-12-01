@@ -73,15 +73,13 @@ const create = async (req, res, next) => {
   }
 };
 
-const update = async (req, res, next) => {
+const deleteWorkOrder = async (req, res, next) => {
   try {
-    const data = await workOrderService.updateWorkOrder(req.params.id, {
-      ...req.body,
+    const data = await workOrderService.deleteWorkOrder(req.params.id, {
       user_id: req.user.id,
-      roles: req.user.roles,
       ip_address: req.ip,
     });
-    res.json({ success: true, message: 'Work order updated successfully', data });
+    res.json({ success: true, message: 'Work order deleted', data });
   } catch (err) {
     next(err);
   }
@@ -193,7 +191,7 @@ module.exports = {
   pendingReview,
   getById,
   create,
-  update,
+  deleteWorkOrder,
   updateNotes,
   addGroup,
   updateGroup,

@@ -85,7 +85,7 @@ export default function ChangePassword() {
 
   return (
     <div>
-      <h1>Change Password</h1>
+      <h1>User Settings</h1>
       <div className="flex justify-center" style={{ gap: 24, flexWrap: 'wrap', maxWidth: 1024, margin: '0 auto', alignItems: 'flex-start' }}>
         <div className="panel flex-1" style={{ minWidth: 300, maxWidth: 480 }}>
           <h3 style={{ margin: '0 0 12px' }}>Account Details</h3>
@@ -99,7 +99,7 @@ export default function ChangePassword() {
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="form-row">
-              <label>Username</label>
+              <label style={{ opacity: 0.6 }}>Username</label>
               <input type="text" value={user?.username || ''} disabled />
             </div>
             <div className="flex items-center gap-3 justify-end mt-4">

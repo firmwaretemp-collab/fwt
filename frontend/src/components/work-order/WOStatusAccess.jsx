@@ -1,10 +1,7 @@
-import { Pencil } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import StatusBadge, { statusBadgeMeta } from '../StatusBadge';
 
 export default function WOStatusAccess({ 
   wo, 
-  canEdit, 
   canManageAccess, 
   isCoder, 
   finalizing, 
@@ -46,16 +43,12 @@ export default function WOStatusAccess({
   return (
     <>
       <div className="flex justify-between align-center mb-16">
-        <h1>{wo.wo_number}</h1>
+        <h1>{wo.wo_number} - <span className='text-muted'>Rev {wo.revision ?? 0}</span></h1>
         {(
-          (canEdit && !['FINALIZED', 'PRODUCTION', 'READY_TO_CLOSE', 'COMPLETED'].includes(wo.status)) ||
           ((isAdmin || isOwner) && wo.status === 'ANALYZED') || canStartProduction ||
           (isCoder && !blockedByAssignment && wo.status === 'PRODUCTION')
         ) && (
           <div className="flex gap-8">
-            {canEdit && !['FINALIZED', 'PRODUCTION', 'READY_TO_CLOSE', 'COMPLETED'].includes(wo.status) && (
-              <Link className="icon-btn" to={`/work-orders/${wo.id}/edit`} title="Edit Work Order" aria-label="Edit Work Order"><Pencil size={16} strokeWidth={1.5} /></Link>
-            )}
             {(isAdmin || isOwner) && wo.status === 'ANALYZED' && (
               <button className="btn" onClick={openFinalizeConfirm} disabled={finalizing || countOpenItem > 0} title={countOpenItem > 0 ? `${countOpenItem} item(s) awaiting coder review` : undefined}>
                 {finalizing
@@ -124,7 +117,7 @@ export default function WOStatusAccess({
                 </select>
               )}
             </div>
-            <div><span className='text-muted'>Complete Estimation:</span> {new Date(wo.estimated_completion_date).toLocaleDateString() || '-'}</div>
+            <div><span className='text-muted'>Complete Estimation:</span> {wo.estimated_completion_date ? new Date(wo.estimated_completion_date).toLocaleDateString() : '-'}</div>
         </div>
       </div>
 

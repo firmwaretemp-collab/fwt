@@ -11,6 +11,7 @@ const STATUS_OPTIONS = ['ANALYZED', 'FINALIZED', 'PRODUCTION', 'READY_TO_CLOSE',
 
 export default function WorkOrderList() {
   const { hasRole } = useAuth();
+  const isAdmin = hasRole('ADMIN');
   const { toast } = useToast();
   const [workOrders, setWorkOrders] = useState([]);
   const [total, setTotal] = useState(0);
@@ -31,6 +32,8 @@ export default function WorkOrderList() {
   const [uploadDuplicate, setUploadDuplicate] = useState(null);
   const [pendingUpload, setPendingUpload] = useState(null);
   const [permissionError, setPermissionError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadWorkOrders = useCallback(async () => {
     try {
@@ -154,6 +157,22 @@ export default function WorkOrderList() {
 
   const handleDismissPermission = () => setPermissionError('');
 
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await api.delete(`/work-orders/${deleteTarget.id}`);
+      toast({ variant: 'success', description: res.data.message || `Work order ${deleteTarget.wo_number} deleted.` });
+      setDeleteTarget(null);
+      if (workOrders.length === 1 && page > 1) setPage(page - 1);
+      else await loadWorkOrders();
+    } catch (err) {
+      toast({ variant: 'destructive', description: err.response?.data?.message || 'Failed to delete work order' });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const handleCancelUpload = () => {
     setPreview(null);
     setUploadDuplicate(null);
@@ -180,7 +199,7 @@ export default function WorkOrderList() {
               accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               style={{ display: 'none' }}
             />
-            <Link className="btn" to="/work-orders/new">Create</Link>
+            <Link className="btn" to="/work-orders/new">Create New</Link>
             <button type="button" className="btn" onClick={handleUploadClick} disabled={uploading}>{uploading ? 'Uploading...' : 'Upload'}</button>
           </div>
         )}
@@ -216,6 +235,7 @@ export default function WorkOrderList() {
                 <th className="text-right">Total Est. Hours</th>
                 <th>Created By</th>
                 <th>Created At</th>
+                {isAdmin && <th className="text-center">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -229,6 +249,13 @@ export default function WorkOrderList() {
                   <td className="text-right">{Number(wo.total_estimated_hours).toFixed(2)} h</td>
                   <td>{wo.created_by_name || '-'}</td>
                   <td>{new Date(wo.created_at).toLocaleDateString()}</td>
+                  {isAdmin && (
+                    <td className="text-center">
+                      <button type="button" className="btn btn-danger" onClick={() => setDeleteTarget(wo)} disabled={deleting}>
+                        Delete
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -267,12 +294,22 @@ export default function WorkOrderList() {
         isOpen={!!uploadDuplicate}
         title="Work order already exists"
         message={`Work order ${uploadDuplicate?.existing_wo_number || pendingUpload?.wo_number || ''} is at revision ${uploadDuplicate?.existing_revision ?? '?'}; uploaded revision is ${pendingUpload?.revision ?? 'not detected'}. Only a newer revision can overwrite it, and overwriting re-analyzes the work order.`}
-        confirmLabel="Overwrite and reset"
+        confirmLabel="Overwrite and Reset"
         confirmVariant="danger"
-        cancelLabel="Keep existing"
+        cancelLabel="Cancel"
         loading={confirming}
         onConfirm={handleConfirmOverwrite}
         onClose={handleDismissDuplicate}
+      />
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        title="Delete work order"
+        message={`Delete ${deleteTarget?.wo_number || ''} and everything in it? Items, serial numbers, classifications, estimations, production tasks, documents and comments are permanently removed. This cannot be undone.`}
+        confirmLabel="Delete"
+        confirmVariant="danger"
+        loading={deleting}
+        onConfirm={handleDeleteConfirm}
+        onClose={() => setDeleteTarget(null)}
       />
       <ConfirmModal
         isOpen={!!permissionError}

@@ -6,9 +6,7 @@ export default function WorkOrderCreate() {
   const {
     form,
     error,
-    loading,
     saving,
-    isEditMode,
     duplicate,
     permissionError,
     handleChange,
@@ -23,24 +21,19 @@ export default function WorkOrderCreate() {
 
   return (
     <div className="glass-page">
-      <h1>{isEditMode ? 'Edit Work Order' : 'Create Work Order'}</h1>
+      <h1>Create Work Order</h1>
       
       <div className='flex justify-center'>
         <div className="panel flex-1" style={{ maxWidth: 700 }}>
           <form onSubmit={handleSubmit}>
             <div className="form-row">
               <label>WO Number</label>
-              <input className="wo-number-input" name="wo_number" value={form.wo_number} onChange={handleChange} placeholder="2026002" required disabled={isEditMode} />
+              <input className="wo-number-input" name="wo_number" value={form.wo_number} onChange={handleChange} placeholder="2026002" required />
             </div>
             
             <div className="form-row">
               <label style={{ marginBottom: 4 }}>Model Code</label>
-              <input className="wo-input-text sn-input" name="model" value={form.model.toUpperCase()} onChange={handleChange} placeholder="e.g. FWX-100" required readOnly={isEditMode} />
-              {isEditMode && (
-                <small className="form-help" style={{color: '#6b7280', opacity: 0.7, fontWeight: 500}}>
-                  Managed on the Work Order page.
-                </small>
-              )}
+              <input className="wo-input-text sn-input" name="model" value={form.model.toUpperCase()} onChange={handleChange} placeholder="e.g. FWX-100" required />
             </div>
             <div className="form-row">
               <label style={{ marginBottom: 4 }}>Serial Number(s)</label>
@@ -51,12 +44,9 @@ export default function WorkOrderCreate() {
                 onChange={handleChange}
                 placeholder="e.g. SN001, SN002, SN003"
                 required
-                readOnly={isEditMode}
               />
               <small className="form-help" style={{color: '#6b7280', opacity: 0.7, fontWeight: 500}}>
-                {isEditMode
-                  ? 'Managed on the Work Order page: add, edit or remove serial numbers individually.'
-                  : 'Enter multiple serial numbers separated by commas.'}
+                Enter multiple serial numbers separated by commas.
               </small>
             </div>
 
@@ -70,12 +60,9 @@ export default function WorkOrderCreate() {
                 onChange={handleChange}
                 placeholder={"1. Item one\n2. Item two\n3. Item three"}
                 rows={4}
-                readOnly={isEditMode}
               />
               <small className="form-help" style={{color: '#6b7280', opacity: 0.7, fontWeight: 500}}>
-                {isEditMode
-                  ? 'Managed on the Work Order page: add, edit or remove custom items individually.'
-                  : 'Enter one item per line. Use numbering (1., 2.) or plain text.'}
+                Enter one item per line. Use numbering (1., 2.) or plain text.
               </small>
             </div>
             <div className='form-grid' style={{marginBottom:12}}>
@@ -93,18 +80,12 @@ export default function WorkOrderCreate() {
                   name="revision"
                   value={form.revision}
                   onChange={handleChange}
-                  readOnly={isEditMode}
                 />
-                <small className="form-help" style={{color: '#6b7280', opacity: 0.7, fontWeight: 500}}>
-                  {isEditMode
-                    ? 'Managed via upload/preview.'
-                    : ''}
-                </small>
               </div>
             </div>
             <div className="flex gap-8">
-              <button className="btn" type="submit" disabled={loading || saving}>
-                {saving ? (isEditMode ? 'Updating...' : 'Creating...') : (isEditMode ? 'Update' : 'Create')}
+              <button className="btn" type="submit" disabled={saving}>
+                {saving ? 'Creating...' : 'Create'}
               </button>
               <button className="btn btn-secondary" type="button" onClick={handleCancel}>
                 Cancel

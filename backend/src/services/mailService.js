@@ -77,7 +77,7 @@ const sendAccountCreated = async ({ to, username, roles, initialPassword }) => {
   }
 };
 
-const sendPasswordReset = async ({to, username, resetUrl, expiresMin}) => {
+const sendPasswordReset = async ({to, username, resetUrl, expiresMinutes}) => {
   if(!isConfigured()) {
     return{sent:false, error: `Email is not configured`};
   }
@@ -91,21 +91,21 @@ const sendPasswordReset = async ({to, username, resetUrl, expiresMin}) => {
     '',
     `Password reset URL: ${resetUrl}`,
     '',
-    `This reset link will expire in ${expiresMin} minutes and can be used only once.`,
+    `This reset link will expire in ${expiresMinutes} minutes and can be used only once.`,
     'If you did not request this action, please ignore this email.'
   ];
 
   const html = `<p>Hello ${escapeHtml(username)}, </p>
   <p>A password reset was requested for your ${appName}: ${escapeHtml(username)} account.</p>
   <p>Password reset URL: <a href= "${escapeHtml(resetUrl)}"> to reset your password</a></p>
-  <p>This reset link will expire in ${escapeHtml(expiresMin)} minutes and can be used only once. If you did not request for this action, please ignore this email.
+  <p>This reset link will expire in ${escapeHtml(expiresMinutes)} minutes and can be used only once. If you did not request for this action, please ignore this email.
   </p>`;
   try {
     await getTransporter().sendMail({
       from, to, subject:`Password reset for: ${appName}`, text: lines.join('\n'), html
     });
     return{sent: true, error: null};
-  } catch {err} {
+  } catch (err) {
     console.error(`Password reset email to ${to} failed: ${err.message}`);
     return { sent: false, error: 'Could not deliver the account email' };
   }

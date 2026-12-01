@@ -9,7 +9,7 @@ export default function ReviewQueue() {
   const { user, hasRole } = useAuth();
   const {
     items, error, loading, levels,
-    selections, setSelections,
+    selections, setLevelSelection,
     assistResponses, acceptAssist, ignoreAssist, assistPending, canConfirm,
     keywordInputs, setKeywordInputs,
     firmwareNames, setFirmwareNames,
@@ -51,8 +51,12 @@ export default function ReviewQueue() {
               const suggestedLevel = levels.find(
                 (level) => String(level.id) === String(item.assist_complexity_level_id)
               );
+              const selectedLevel = levels.find(
+                (level) => String(level.id) === String(selections[item.item_id])
+              );
+              const firmwareDisabled = !selectedLevel || selectedLevel.code === 'L0';
               const score = Math.round((Number(item.assist_match_score) || 0) * 100);
-              const nameOptions = levels.find((level) => String(level.id) === String(selections[item.item_id]))?.firmware_names || [];
+              const nameOptions = selectedLevel?.firmware_names || [];
 
               return (
               <tr key={item.item_id}>
@@ -123,7 +127,7 @@ export default function ReviewQueue() {
                 <td>
                   <select
                     value={selections[item.item_id] || ''}
-                    onChange={(event) => setSelections({ ...selections, [item.item_id]: event.target.value })}
+                    onChange={(event) => setLevelSelection(item, event.target.value)}
                   >
                     <option value="">L0-L5</option>
                     {levels.map((level) => <option key={level.id} value={level.id}>{level.code} - {level.name}</option>)}
@@ -143,6 +147,7 @@ export default function ReviewQueue() {
                     onChange={(event) => setFirmwareNames({ ...firmwareNames, [item.item_id]: event.target.value })}
                     onFocus={() => setOpenNameFor(item.item_id)}
                     onBlur={() => setOpenNameFor(null)}
+                    disabled={firmwareDisabled}
                   />
                   {openNameFor === item.item_id && nameOptions.length > 0 && (
                     <div className="firmware-options">
@@ -171,6 +176,7 @@ export default function ReviewQueue() {
                     onChange={(event) => setFirmwareVersions({ ...firmwareVersions, [item.item_id]: event.target.value })}
                     onFocus={() => setOpenVersionFor(item.item_id)}
                     onBlur={() => setOpenVersionFor(null)}
+                    disabled={firmwareDisabled}
                   />
                   {openVersionFor === item.item_id && firmwareVersionOptions.length > 0 && (
                     <div className="firmware-options">

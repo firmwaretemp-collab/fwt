@@ -85,7 +85,7 @@ export default function Login() {
             <div className="alert alert-error" role="alert">
               <div className="alert-title">Login temporarily locked</div>
               <div className="alert-description">
-                Too many failed login attempts. Try again in {fmtRemaining(lockedRemaining)}. Use forgot password or contact admin to reset your password.
+                Too many failed login attempts. Try again in {fmtRemaining(lockedRemaining)}. Use Forgot Password below to reset your password.
               </div>
             </div>
           )}

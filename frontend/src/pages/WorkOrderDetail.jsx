@@ -77,7 +77,6 @@ export default function WorkOrderDetail() {
     <div className="glass-page">
       <WOStatusAccess 
         wo={wo}
-        canEdit={canEdit}
         canManageAccess={canManageAccess}
         isCoder={isCoder}
         finalizing={finalizing}

@@ -161,7 +161,7 @@ export default function AdminDashboard() {
             <div className="value">{classification.high_confidence}</div>
           </div>
           <div className="stat">
-            <div className="label">Waiting for Review</div>
+            <div className="label">Work Order Waiting for Review</div>
             <div className="value" style={{ color: classification.review_cases > 0 ? 'var(--warning)' : undefined }}>{classification.review_cases}</div>
           </div>
           <div className="stat">

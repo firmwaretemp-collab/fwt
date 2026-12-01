@@ -68,7 +68,7 @@ export default function PMDashboard() {
         <button type='button' className='stat' onClick={showItem} aria-label={`View ${filteredKpis.pending_review}`}
         style={{cursor:'pointer', textAlign:'left', font:'inherit', color:filteredKpis.pending_review> 0 ? 'var(--warning)' : undefined, width:'100%', border:0}}
         >
-          <div className='label'>Waiting for Review</div>
+          <div className='label'>Work Order Waiting for Review</div>
           <div className='value'>{filteredKpis.pending_review}</div>
         </button>
         

@@ -51,8 +51,8 @@ export default function WOEstimationPreview({
           </span>
         </h3>
         {editable && (
-          <button className="btn btn-secondary" type="button" onClick={openAddItem}>
-            + Add New
+          <button className="btn" type="button" onClick={openAddItem}>
+            Add New items
           </button>
         )}
       </div>

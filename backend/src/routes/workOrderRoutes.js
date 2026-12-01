@@ -14,7 +14,6 @@ const { ApiError } = require('../middleware/errorHandler');
 const { requireIntegerParams } = require('../middleware/validateParams');
 const {
   validateWorkOrderCreate,
-  validateWorkOrderUpdate,
   validateGroupCreate,
   validateGroupUpdate,
   validateItemCreate,
@@ -72,7 +71,7 @@ router.post('/', authorize('PM', 'ADMIN'), validateWorkOrderCreate, workOrderCon
 router.post('/upload', authorize('PM'), uploadPdf.single('file'), uploadController.previewWorkOrder);
 router.post('/upload/confirm', authorize('PM'), uploadController.confirmUploadWorkOrder);
 router.get('/:id', authorize('PM', 'CODER'), requireIntegerParams('id'), workOrderController.getById);
-router.put('/:id', authorize('PM'), requireIntegerParams('id'), validateWorkOrderUpdate, workOrderController.update);
+router.delete('/:id', authorize('ADMIN'), requireIntegerParams('id'), workOrderController.deleteWorkOrder);
 router.put('/:id/assign', authorize('ADMIN'), requireIntegerParams('id'), grantStatusController.assignCoder);
 
 router.post('/:id/groups', authorize('PM'), requireIntegerParams('id'), validateGroupCreate, workOrderController.addGroup);

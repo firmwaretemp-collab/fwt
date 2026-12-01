@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
 
 
@@ -20,46 +20,11 @@ const capitalizeWords = (value = '') =>
 
 export default function useWorkOrderCreate() {
   const navigate = useNavigate();
-  const { id } = useParams();
-  const isEditMode = Boolean(id);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(isEditMode);
   const [saving, setSaving] = useState(false);
   const [duplicate, setDuplicate] = useState(null);
   const [permissionError, setPermissionError] = useState('');
-
-  useEffect(() => {
-    if (!isEditMode) return;
-
-    const load = async () => { 
-      try {
-        const response = await api.get(`/work-orders/${id}`);
-        const workOrder = response.data.data;
-        setForm({
-          wo_number: workOrder.wo_number,
-          revision: workOrder.revision ?? 0,
-          itemsText: (workOrder.items || [])
-            .map((item) => item.title)
-            .filter(Boolean)
-            .join('\n'),
-          customer: workOrder.customer || '',
-          model: (workOrder.groups?.[0]?.machine_model_code || '').toUpperCase(),
-          serial_numbers: (workOrder.groups || [])
-            .map((g) => g.serial_number)
-            .filter(Boolean)
-            .map((s) => s.toUpperCase())
-            .join(', '),
-        });
-      } catch (err) {
-        setError(err.response?.data?.message || 'Failed to load work order');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    load();
-  }, [id, isEditMode]);
 
   const handleChange = (event) => {
     const value = event.target.name === 'model' || event.target.name === 'serial_numbers'
@@ -157,30 +122,6 @@ export default function useWorkOrderCreate() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
-
-    if (isEditMode) {
-      setSaving(true);
-      try {
-        await api.put(`/work-orders/${id}`, {
-          wo_number: form.wo_number.trim().toUpperCase(),
-          revision: Number(form.revision) >= 0 ? Number(form.revision) : 0,
-          customer: form.customer?.trim() ? capitalizeWords(form.customer) : '',
-        });
-        navigate(`/work-orders/${id}`);
-      } catch (err) {
-        const body = err.response?.data;
-        if (err.response?.status === 403 && body?.data?.code === 'WO_FORBIDDEN') {
-          setPermissionError(body?.message || "You don't have permission to edit this work order");
-          setError('');
-          return;
-        }
-        setError(body?.message || 'Failed to update work order');
-      } finally {
-        setSaving(false);
-      }
-      return;
-    }
-
     await submitCreate();
   };
 
@@ -190,7 +131,7 @@ export default function useWorkOrderCreate() {
   };
 
   const handleCancel = () => {
-    navigate(isEditMode ? `/work-orders/${id}` : '/work-orders');
+    navigate('/work-orders');
   };
 
   const handleOpenExisting = () => {
@@ -204,9 +145,7 @@ export default function useWorkOrderCreate() {
     return {
     form,
     error,
-    loading,
     saving,
-    isEditMode,
     duplicate,
     permissionError,
     handleChange,

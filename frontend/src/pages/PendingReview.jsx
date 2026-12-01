@@ -51,8 +51,8 @@ export default function PendingReview() {
               <th>Customize Items</th>
               <th>Firmware name</th>
               <th>Firmware version</th>
-              <th>Suggestion</th>
               <th>Status</th>
+              <th>Level</th>
             </tr>
           </thead>
           <tbody>
@@ -65,22 +65,6 @@ export default function PendingReview() {
                 <td>{item.title}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{item.work_order_firmware_name || '-'}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{item.work_order_firmware_version || '-'}</td>
-                <td>
-                  {item.assist_kb_code ? (
-                    <div style={{ fontSize: 12, minWidth: 200 }}>
-                      <div style={{ fontWeight: 600 }}>
-                        <span className="badge-info">Suggestion</span>
-                      </div>
-                      <div className="text-muted">
-                        {item.assist_fw_related != null && (item.assist_fw_related ? 'FW' : 'Non-FW')}
-                        {' · '}
-                        {Math.round((Number(item.assist_match_score) || 0) * 100)}% match
-                      </div>
-                    </div>
-                  ) : (
-                    <span className="text-muted">No assistance</span>
-                  )}
-                </td>
                 <td>
                   <StatusBadge status={item.status} />
                   <div className="text-muted" style={{ fontSize: 12, marginTop: 4 }}>
@@ -104,6 +88,16 @@ export default function PendingReview() {
                       </>
                     )}
                   </div>
+                </td>
+                <td>
+                  {item.complexity_code ? (
+                    <div style={{ fontSize: 12 }}>
+                      <span className="badge badge-info">{item.complexity_code}</span>
+                      {item.complexity_name ? <span className="text-muted" style={{ marginLeft: 6 }}>{item.complexity_name}</span> : null}
+                    </div>
+                  ) : (
+                    <span className="text-muted">-</span>
+                  )}
                 </td>
               </tr>
             ))}

@@ -5,7 +5,7 @@ const { create } = require('./userRepository');
 const findItemsByWorkOrderId = async (workOrderId) => {
   const result = await pool.query(
     `SELECT woi.id, woi.work_order_id, woi.work_order_group_id, woi.item_number, woi.title, 
-            woi.quantity, woi.documentation_readiness, woi.created_at, woi.updated_at,
+            woi.quantity, woi.created_at, woi.updated_at,
 c.id AS classification_id, c.fw_related, c.complexity_level_id,
              c.classification_method, c.confidence_score, c.classification_reason, c.status AS classification_status,
              c.reviewed_by, c.input_hash, c.kb_version,
@@ -66,27 +66,26 @@ const findItemWithWorkOrder = async (id) => {
   return result.rows[0] || null;
 };
 
-const createItem = async ({ work_order_id, work_order_group_id, item_number, title, quantity, documentation_readiness }) => {
+const createItem = async ({ work_order_id, work_order_group_id, item_number, title, quantity }) => {
   const result = await pool.query(
-    `INSERT INTO work_order_items (work_order_id, work_order_group_id, item_number, title, quantity, documentation_readiness)
+    `INSERT INTO work_order_items (work_order_id, work_order_group_id, item_number, title, quantity)
      VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING *`,
-    [work_order_id, work_order_group_id, item_number, title, quantity || 1, documentation_readiness || null]
+    [work_order_id, work_order_group_id, item_number, title, quantity || 1]
   );
   return result.rows[0];
 };
 
-const updateItem = async (id, { title, description, quantity, documentation_readiness }) => {
+const updateItem = async (id, { title, description, quantity }) => {
   const result = await pool.query(
     `UPDATE work_order_items
      SET title = COALESCE($2, title),
          description = COALESCE($3, description),
          quantity = COALESCE($4, quantity),
-         documentation_readiness = COALESCE($5, documentation_readiness),
          updated_at = NOW()
      WHERE id = $1
      RETURNING *`,
-    [id, title, description, quantity, documentation_readiness]
+    [id, title, description, quantity]
   );
   return result.rows[0] || null;
 };

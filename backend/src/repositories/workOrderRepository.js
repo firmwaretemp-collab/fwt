@@ -139,7 +139,7 @@ const findByWoNumber = async (woNumber) => {
   return result.rows[0] || null;
 };
 
-// Shared SELECT for the coder review queue and the PM pending-review view.
+// Shared SELECT for the coder review queue (assist/suggestion fields included).
 const REVIEW_QUEUE_SQL = `
     SELECT woi.id AS item_id, woi.work_order_id, woi.work_order_group_id, woi.item_number, woi.title,
             woi.description, wo.wo_number, wo.title AS work_order_title, wo.revision,
@@ -164,6 +164,30 @@ const REVIEW_QUEUE_SQL = `
      JOIN work_orders wo ON wo.id = woi.work_order_id
      JOIN classifications c ON c.work_order_item_id = woi.id
      LEFT JOIN kb_items kb_s ON kb_s.id = c.assist_kb_id
+     LEFT JOIN users assigned ON assigned.id = wo.assigned_coder_id
+     LEFT JOIN users reviewer ON reviewer.id = c.reviewed_by
+     LEFT JOIN complexity_level_firmware_names fv ON fv.id = wo.firmware_version_id
+`;
+
+// PM pending-review view: actual classification level, no assist/suggestion payload.
+const PENDING_REVIEW_SQL = `
+    SELECT woi.id AS item_id, woi.work_order_id, woi.item_number, woi.title,
+            wo.wo_number,
+            fv.name AS work_order_firmware_name,
+            fv.version_code AS work_order_firmware_version,
+            (SELECT string_agg(DISTINCT mm2.model_code, '; ')
+               FROM work_order_groups g2
+               LEFT JOIN machine_model mm2 ON mm2.id = g2.machine_model_id
+              WHERE g2.work_order_id = woi.work_order_id) AS machine_model_code,
+            c.status, c.created_at, c.reviewed_at,
+            c.complexity_level_id, cl.code AS complexity_code, cl.name AS complexity_name,
+            assigned.full_name AS assigned_coder_name,
+            reviewer.full_name AS reviewed_by_name,
+            COUNT(*) OVER ()::int AS total
+     FROM work_order_items woi
+     JOIN work_orders wo ON wo.id = woi.work_order_id
+     JOIN classifications c ON c.work_order_item_id = woi.id
+     LEFT JOIN complexity_levels cl ON cl.id = c.complexity_level_id
      LEFT JOIN users assigned ON assigned.id = wo.assigned_coder_id
      LEFT JOIN users reviewer ON reviewer.id = c.reviewed_by
      LEFT JOIN complexity_level_firmware_names fv ON fv.id = wo.firmware_version_id
@@ -201,7 +225,7 @@ const findPendingReviewQueue = async ({
   params.push(limit, (page - 1) * limit);
 
   const result = await pool.query(
-    `${REVIEW_QUEUE_SQL}
+    `${PENDING_REVIEW_SQL}
      WHERE ${conditions.join(' AND ')}
      ORDER BY (c.status = 'CODER_REVIEW') DESC, c.created_at ASC, wo.id, woi.item_number
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -383,6 +407,15 @@ const update = async (id, { title, customer, status, notes }) => {
      WHERE id = $1
      RETURNING *`,
     [id, title, customer, status, notes]
+  );
+  return result.rows[0] || null;
+};
+
+// Cascades to groups, items, classifications, estimations, tasks, documents, comments, access.
+const remove = async (id) => {
+  const result = await pool.query(
+    `DELETE FROM work_orders WHERE id = $1 RETURNING wo_number`,
+    [id]
   );
   return result.rows[0] || null;
 };
@@ -571,6 +604,7 @@ module.exports = {
   createWithGroups,
   reviseWithGroups,
   update,
+  remove,
   findGroupsByWorkOrderId,
   findGroupById,
   createGroup,

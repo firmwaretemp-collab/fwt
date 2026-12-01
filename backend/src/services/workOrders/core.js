@@ -167,29 +167,27 @@ const createWorkOrder = async ({ wo_number, customer, created_by, groups, items,
   return { ...wo, revised: false, analysis: analysis?.summary || null };
 };
 
-const updateWorkOrder = async (id, { title, customer, status, user_id, roles, ip_address }) => {
-  const existing = await workOrderRepository.findById(id);
-  if (!existing) {
+const deleteWorkOrder = async (id, { user_id, ip_address }) => {
+  const wo = await workOrderRepository.findById(id);
+  if (!wo) {
     throw new ApiError(404, 'Work order not found');
   }
-  await assertCanEditWorkOrder(existing, user_id, roles);
 
-  if (status !== undefined && status !== existing.status) {
-    throw new ApiError(400, 'Status changes are handled by the analyze/finalize/production actions');
+  const deleted = await workOrderRepository.remove(id);
+  if (!deleted) {
+    throw new ApiError(404, 'Work order not found');
   }
 
-  const wo = await workOrderRepository.update(id, { title, customer, status });
-
+  // Log after the delete and without work_order_id: the FK would reject the deleted row.
   await auditService.log({
     user_id,
-    action: 'WORK_ORDER_UPDATED',
+    action: 'WORK_ORDER_DELETED',
     entity_type: 'WORK_ORDER',
-    entity_id: wo.id,
-    work_order_id: wo.id,
-    details: { wo_number: wo.wo_number, changes: { title, customer, status } },
+    entity_id: id,
+    details: { wo_number: wo.wo_number, revision: wo.revision, status: wo.status },
     ip_address,
   });
-  return wo;
+  return { id, wo_number: wo.wo_number };
 };
 
 const updateWorkOrderNotes = async (id, { notes, user_id, roles, ip_address }) => {
@@ -255,7 +253,7 @@ module.exports = {
   listPendingReviewQueue,
   getWorkOrder,
   createWorkOrder,
-  updateWorkOrder,
+  deleteWorkOrder,
   updateWorkOrderNotes,
   assignWorkOrderCoder,
 };

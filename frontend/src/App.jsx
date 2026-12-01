@@ -63,8 +63,6 @@ export default function App() {
         </Route>
         <Route element={<RoleRoute roles={['PM', 'ADMIN']} />}>
           <Route path="/work-orders/new" element={<WorkOrderCreate />} />
-          <Route path="/work-orders/:id/edit" element={<WorkOrderCreate />} />
-          {/* <Route path="/work-orders/upload" element={<WorkOrderUpload/>}/> */}
         </Route>
         <Route path="/complexity-levels" element={<ComplexityLevels />} />
         <Route path="/knowledge-base" element={<KnowledgeBase />} />

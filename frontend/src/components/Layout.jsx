@@ -61,7 +61,7 @@ const NAV_ITEMS = [
   }, 
   {
     to: '/change-password',
-    label: 'Change Password',
+    label: 'User Settings',
     roles: ['ADMIN', 'PM', 'CODER'],
     icon: <Lock size={16} strokeWidth={1.5} />,
   },
@@ -78,7 +78,6 @@ const NAV_ITEMS = [
 const resolvePageName = (pathname) => {
   if (PAGE_NAMES[pathname]) return PAGE_NAMES[pathname];
   if (/^\/work-orders\/new$/.test(pathname)) return 'Create Work Order';
-  if (/^\/work-orders\/[^/]+\/edit$/.test(pathname)) return 'Edit Work Order';
   if (/^\/work-orders\/[^/]+$/.test(pathname)) return 'Work Order Detail';
   return 'Workspace';
 };
@@ -95,7 +94,7 @@ const PAGE_NAMES = {
   '/audit-log': 'Audit Log',
   '/reports/quarterly': 'Quarterly Report',
   '/reports/historical': 'Historical Report',
-  '/change-password': 'Change Password',
+  '/change-password': 'User Settings',
   '/classification-rules': 'Classification Rules',
   '/confidence-thresholds': 'Confidence Thresholds',
   '/fw-modules': 'FW Modules',

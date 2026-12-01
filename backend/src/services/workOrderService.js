@@ -14,7 +14,7 @@ module.exports = {
   correctReviewedItem,
   getWorkOrder: core.getWorkOrder,
   createWorkOrder: core.createWorkOrder,
-  updateWorkOrder: core.updateWorkOrder,
+  deleteWorkOrder: core.deleteWorkOrder,
   updateWorkOrderNotes: core.updateWorkOrderNotes,
   assignWorkOrderCoder: core.assignWorkOrderCoder,
   addGroup: groups.addGroup,
