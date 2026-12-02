@@ -23,6 +23,8 @@ export default function useWorkOrderDetail() {
   const [changingStatus, setChangingStatus] = useState(false);
   const [pendingStatus, setPendingStatus] = useState(null);
   const [itemForm, setItemForm] = useState(emptyItemForm);
+  const [firmwareForm, setFirmwareForm] = useState({ firmware_name: '', firmware_version: '' });
+  const [savingFirmware, setSavingFirmware] = useState(false);
   const [editingItemId, setEditingItemId] = useState(null);
   const [showAddItemForm, setShowAddItemForm] = useState(false);
   const [correctionLevels, setCorrectionLevels] = useState([]);
@@ -43,6 +45,10 @@ export default function useWorkOrderDetail() {
     try {
       const res = await api.get(`/work-orders/${id}`);
       setWo(res.data.data);
+      setFirmwareForm({
+        firmware_name: res.data.data.firmware_name || '',
+        firmware_version: res.data.data.firmware_version || '',
+      });
       setNotes(res.data.data.notes || '');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load work order');
@@ -82,6 +88,27 @@ export default function useWorkOrderDetail() {
       setError(err.response?.data?.message || 'Failed to update assignment');
     } finally {
       setAssigning(false);
+    }
+  };
+
+  const handleSaveFirmware = async (event) => {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+    setSavingFirmware(true);
+    try {
+      await api.put(`/work-orders/${id}/firmware`, {
+        firmware_name: firmwareForm.firmware_name.trim(),
+        firmware_version: firmwareForm.firmware_version.trim(),
+      });
+      setMessage('Work order firmware updated');
+      await load();
+      return true;
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update firmware details');
+      return false;
+    } finally {
+      setSavingFirmware(false);
     }
   };
 
@@ -341,6 +368,10 @@ export default function useWorkOrderDetail() {
     savingTaskId,
     message,
     itemForm,
+    firmwareForm,
+    setFirmwareForm,
+    savingFirmware,
+    handleSaveFirmware,
     editingItemId,
     showAddItemForm,
     groupForm,

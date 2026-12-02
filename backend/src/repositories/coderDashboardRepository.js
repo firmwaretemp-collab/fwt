@@ -48,14 +48,12 @@ const findKpis = async () => {
 
 const findReviewQueue = async () => {
   const result = await pool.query(
-    `SELECT woi.id AS item_id, woi.work_order_id, woi.work_order_group_id, woi.item_number,
-            woi.title, woi.description, woi.quantity,
-            wo.wo_number, wo.title AS work_order_title,
+    `SELECT woi.id AS item_id, woi.work_order_id, woi.work_order_group_id, woi.item_number, woi.title, woi.quantity, wo.wo_number,
+            wo.title AS work_order_title,
             (SELECT string_agg(DISTINCT mm2.model_code, '; ')
                FROM work_order_groups g2
                LEFT JOIN machine_model mm2 ON mm2.id = g2.machine_model_id
               WHERE g2.work_order_id = woi.work_order_id) AS machine_model_code,
-    
             c.classification_reason, c.confidence_score, c.status,
             c.created_at,
             cl.code AS complexity_code, cl.name AS complexity_name,
@@ -74,8 +72,9 @@ const findReviewQueue = async () => {
 
 const findWorkQueue = async () => {
   const result = await pool.query(
-    `SELECT woi.id AS item_id, woi.work_order_id, woi.work_order_group_id, woi.item_number, woi.title, woi.description,
-            woi.quantity, wo.wo_number, wo.title AS work_order_title,
+    `SELECT woi.id AS item_id, woi.work_order_id, woi.work_order_group_id, woi.item_number, woi.title,
+            woi.quantity, wo.wo_number,
+            wo.title AS work_order_title,
             wo.status AS work_order_status, wo.created_at AS work_order_created_at,
             (SELECT string_agg(DISTINCT mm2.model_code, '; ')
                FROM work_order_groups g2

@@ -11,7 +11,7 @@ const fail = (next, errors) => {
 };
 
 const validateModelCreate = (req, res, next) => {
-  const { model_code, name, description } = req.body || {};
+  const { model_code, name } = req.body || {};
   const errors = [];
 
   if (!isNonEmptyString(model_code)) errors.push('model_code is required (non-empty string)');
@@ -20,15 +20,11 @@ const validateModelCreate = (req, res, next) => {
   if (!isNonEmptyString(name)) errors.push('name is required (non-empty string)');
   else if (name.trim().length > MAX_NAME) errors.push(`name must be at most ${MAX_NAME} characters`);
 
-  if (description !== undefined && description !== null && typeof description !== 'string') {
-    errors.push('description must be a string or null');
-  }
-
   fail(next, errors);
 };
 
 const validateModelUpdate = (req, res, next) => {
-  const { model_code, name, description } = req.body || {};
+  const { model_code, name } = req.body || {};
   const errors = [];
 
   if (model_code !== undefined
@@ -39,40 +35,9 @@ const validateModelUpdate = (req, res, next) => {
       && (!isNonEmptyString(name) || name.trim().length > MAX_NAME)) {
     errors.push(`name must be a non-empty string of max ${MAX_NAME} characters`);
   }
-  if (description !== undefined && description !== null && typeof description !== 'string') {
-    errors.push('description must be a string or null');
-  }
 
   fail(next, errors);
 };
 
-const validateVersionCreate = (req, res, next) => {
-  const { version_code, description } = req.body || {};
-  const errors = [];
 
-  if (!isNonEmptyString(version_code)) errors.push('version_code is required (non-empty string)');
-  else if (version_code.trim().length > MAX_CODE) errors.push(`version_code must be at most ${MAX_CODE} characters`);
-
-  if (description !== undefined && description !== null && typeof description !== 'string') {
-    errors.push('description must be a string or null');
-  }
-
-  fail(next, errors);
-};
-
-const validateVersionUpdate = (req, res, next) => {
-  const { version_code, description } = req.body || {};
-  const errors = [];
-
-  if (version_code !== undefined
-      && (!isNonEmptyString(version_code) || version_code.trim().length > MAX_CODE)) {
-    errors.push(`version_code must be a non-empty string of max ${MAX_CODE} characters`);
-  }
-  if (description !== undefined && description !== null && typeof description !== 'string') {
-    errors.push('description must be a string or null');
-  }
-
-  fail(next, errors);
-};
-
-module.exports = { validateModelCreate, validateModelUpdate, validateVersionCreate, validateVersionUpdate };
+module.exports = { validateModelCreate, validateModelUpdate};

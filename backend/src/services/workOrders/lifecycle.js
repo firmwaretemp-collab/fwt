@@ -12,7 +12,6 @@ const estimationService = require('../estimationService');
 const auditService = require('../auditService');
 const notificationService = require('../notificationService');
 const classificationService = require('../classificationService');
-const classificationEmailService = require('../classificationEmailService');
 const dateService = require('../dateService');
 
 const classifyFlow = require('../classifyFlow');
@@ -354,10 +353,7 @@ const analyzeWorkOrder = async (work_order_id, { user_id, roles, ip_address }) =
   waitingReview: summary.waiting_review,
 });
 
-if (summary.waiting_review === 0) {
-  console.log('[classification email] invoking sender', { workOrderId: work_order_id });
-  await classificationEmailService.sendClassificationComplete(work_order_id);
-}
+await workOrderRepository.enqueueEmailUpdate(work_order_id);
 
   return { work_order: { ...wo, status: 'ANALYZED' }, results, summary, perf: { ...perf, totalMs: Date.now() - tAnalyze } };
 };
@@ -403,6 +399,10 @@ const finalizeWorkOrder = async (work_order_id, { user_id, roles, ip_address }) 
   ));
   if (unresolvedItems.length > 0) {
     throw new ApiError(400, 'Work order has items awaiting coder review', unresolvedItems.map((item) => item.item_number));
+  }
+  if (items.some((item) => item.fw_related === true)
+    && (!wo.firmware_version_id || !wo.firmware_name?.trim() || !wo.firmware_version?.trim())) {
+    throw new ApiError(400, 'Set firmware name and version before finalizing this work order');
   }
 
   let finalized;

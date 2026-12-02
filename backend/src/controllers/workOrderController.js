@@ -126,6 +126,21 @@ const addGroup = async (req, res, next) => {
   }
 };
 
+const updateFirmware = async (req, res, next) => {
+  try {
+    const data = await workOrderService.updateWorkOrderFirmware(req.params.id, {
+      firmware_name: req.body.firmware_name,
+      firmware_version: req.body.firmware_version,
+      user_id: req.user.id,
+      roles: req.user.roles,
+      ip_address: req.ip,
+    });
+    res.json({ success: true, message: 'Work order firmware updated', data });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const updateGroup = async (req, res, next) => {
   try {
     const data = await workOrderService.updateGroup(req.params.id, req.params.groupId, {
@@ -134,6 +149,7 @@ const updateGroup = async (req, res, next) => {
       roles: req.user.roles,
       ip_address: req.ip,
     });
+  updateFirmware,
     res.json({ success: true, message: 'Group updated successfully', data });
   } catch (err) {
     next(err);
@@ -193,6 +209,7 @@ module.exports = {
   create,
   deleteWorkOrder,
   updateNotes,
+  updateFirmware,
   addGroup,
   updateGroup,
   deleteGroup,

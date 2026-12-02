@@ -15,20 +15,13 @@ const sendClassificationComplete = async (workOrderId) => {
 
   if (typeof emailService.sendMail !== 'function') {
     console.warn('[classification email] skipped: sendMail is unavailable');
-    return;
+    return false;
   }
 
   if (!emailService.isConfigured?.()) {
     console.warn('[classification email] skipped: OAuth client is not configured');
-    return;
+    return false;
   }
-
-  let claimedAt = null;
-  const releaseClaim = async () => {
-    if (!claimedAt) return;
-    await workOrderRepository.releaseClassificationEmailClaim(workOrderId, claimedAt);
-    claimedAt = null;
-  };
 
   try {
     const { workOrder, items } =
@@ -36,7 +29,7 @@ const sendClassificationComplete = async (workOrderId) => {
 
     if (!workOrder) {
       console.warn('[classification email] skipped: work order not found');
-      return;
+      return false;
     }
 
     if (!workOrder.created_by_email) {
@@ -44,19 +37,14 @@ const sendClassificationComplete = async (workOrderId) => {
         workOrderId,
         createdBy: workOrder.created_by,
       });
-      return;
+      return false;
     }
 
     if (!(await workOrderRepository.canSendClassificationEmail(workOrderId))) {
       console.warn('[classification email] skipped: send gate fail', {
         workOrderId, status: workOrder.status, assignedCoderId: workOrder.assigned_coder_id, estimatedCompletionDate: workOrder.estimated_completion_date, completionEmailSentAt: workOrder.completion_email_sent_at,
       });
-     return;
-    }
-    claimedAt = await workOrderRepository.claimClassificationEmail(workOrderId);
-    if (!claimedAt) {
-      console.warn('[classification email] skipped: claim is taken', {workOrderId});
-      return;
+      return false;
     }
 
     const templateData = {
@@ -67,21 +55,23 @@ const sendClassificationComplete = async (workOrderId) => {
       firmware_name: workOrder.firmware_name,
       firmware_version: workOrder.firmware_version,
       items,
+      is_update: Boolean(workOrder.completion_email_sent_at),
     };
 
     const sent = await emailService.sendMail({
       to: workOrder.created_by_email,
-      subject: template.subject(workOrder),
+      subject: template.subject(workOrder, { isUpdate: Boolean(workOrder.completion_email_sent_at) }),
       text: template.body(templateData),
       html: template.htmlBody(templateData),
     });
+    await workOrderRepository.markCompletionEmailSent(workOrderId);
 
     console.log('[classification email] Gmail accepted message', {
       workOrderId,
       gmailMessageId: sent?.id || null,
     });
+    return true;
   } catch (err) {
-    await releaseClaim().catch(() => {});
     console.error('[classification email] failed', {
       workOrderId,
       message: err.message,
@@ -89,6 +79,7 @@ const sendClassificationComplete = async (workOrderId) => {
       status: err.response?.status,
       errors: err.errors,
     });
+    throw err;
   }
 };
 

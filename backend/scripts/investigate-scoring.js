@@ -4,26 +4,26 @@ const { scorePair, jaccard } = require('../src/services/classificationService');
 const { tokenize, diceBigram, contextBonus } = require('../src/utils/tokenPolicy');
 const kbCache = require('../src/services/kbCache');
 
-const breakdown = (itemTitle, itemDesc, kb, ctx) => {
+const breakdown = (itemTitle, kb, ctx) => {
   const kbTokens = kb.tokens instanceof Set
     ? kb.tokens
     : tokenize(`${kb.title} ${kb.description || ''} ${kb.keywords || ''}`);
-  const fullTokens = tokenize(`${itemTitle} ${itemDesc || ''}`);
+  const fullTokens = tokenize(`${itemTitle}`);
   const titleTokens = tokenize(itemTitle);
-  const fullText = `${itemTitle} ${itemDesc || ''}`.trim();
+  const fullText = `${itemTitle}`.trim();
   const jFull = jaccard(fullTokens, kbTokens);
   const jTitle = jaccard(titleTokens, kbTokens);
   const dFull = diceBigram(fullText, kb.title || '');
   const dTitle = diceBigram(itemTitle, kb.title || '');
   const bonus = contextBonus(kb, itemCtx(ctx));
-  const r = scorePair(itemTitle, itemDesc, kb, itemCtx(ctx));
+  const r = scorePair(itemTitle, kb, itemCtx(ctx));
   return { jFull, jTitle, dFull, dTitle, bonus, final: r.score, textScore: r.textScore };
 };
 const itemCtx = (ctx) => ctx;
 
 (async () => {
   const prepared = await kbCache.getPreparedKb();
-  const ctx = { machine_model_id: 1, machine_model_version_id: 1 };
+  const ctx = { machine_model_id: 1};
   const byId = {};
   prepared.rows.forEach((r) => { byId[r.id] = r; });
 

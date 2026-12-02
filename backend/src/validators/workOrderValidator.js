@@ -41,10 +41,6 @@ const validateWorkOrderCreate = (req, res, next) => {
       if (item && item.quantity !== undefined && (!Number.isInteger(item.quantity) || item.quantity < 1)) {
         errors.push(`items[${index}].quantity must be a positive integer`);
       }
-      if (item && item.documentation_readiness !== undefined && item.documentation_readiness !== null
-          && !['READY', 'MISSING'].includes(item.documentation_readiness)) {
-        errors.push(`items[${index}].documentation_readiness must be READY or MISSING`);
-      }
     });
   }
 
@@ -75,7 +71,7 @@ const validateGroupCreate = (req, res, next) => {
 const validateGroupUpdate = validateGroupCreate;
 
 const validateItemCreate = (req, res, next) => {
-  const { title, quantity, documentation_readiness } = req.body || {};
+  const { title, quantity} = req.body || {};
   const errors = [];
 
   if (!title || typeof title !== 'string' || !title.trim()) {
@@ -83,10 +79,6 @@ const validateItemCreate = (req, res, next) => {
   }
   if (quantity !== undefined && (!Number.isInteger(quantity) || quantity < 1)) {
     errors.push('quantity must be a positive integer');
-  }
-  if (documentation_readiness !== undefined && documentation_readiness !== null
-      && !['READY', 'MISSING'].includes(documentation_readiness)) {
-    errors.push('documentation_readiness must be READY or MISSING');
   }
 
   if (errors.length > 0) {
@@ -96,21 +88,14 @@ const validateItemCreate = (req, res, next) => {
 };
 
 const validateItemUpdate = (req, res, next) => {
-  const { title, description, quantity, documentation_readiness } = req.body || {};
+  const { title, quantity } = req.body || {};
   const errors = [];
 
   if (title !== undefined && (typeof title !== 'string' || !title.trim())) {
     errors.push('title must be a non-empty string');
   }
-  if (description !== undefined && typeof description !== 'string') {
-    errors.push('description must be a string');
-  }
   if (quantity !== undefined && (!Number.isInteger(quantity) || quantity < 1)) {
     errors.push('quantity must be a positive integer');
-  }
-  if (documentation_readiness !== undefined && documentation_readiness !== null
-      && !['READY', 'MISSING'].includes(documentation_readiness)) {
-    errors.push('documentation_readiness must be READY or MISSING');
   }
 
   if (errors.length > 0) {
@@ -120,7 +105,7 @@ const validateItemUpdate = (req, res, next) => {
 };
 
 const validateReview = (req, res, next) => {
-  const { complexity_level_id, keywords, notes, semantic_assist_response, firmware_names, firmware_version } = req.body || {};
+  const { complexity_level_id, keywords, notes, semantic_assist_response } = req.body || {};
   const errors = [];
 
   if (!Number.isInteger(complexity_level_id)) {
@@ -134,23 +119,6 @@ const validateReview = (req, res, next) => {
   }
   if (semantic_assist_response !== undefined && !['ACCEPTED', 'IGNORED'].includes(semantic_assist_response)) {
     errors.push('semantic_assist_response must be ACCEPTED or IGNORED');
-  }
-
-  if (firmware_names !== undefined && !Array.isArray(firmware_names)) {
-  errors.push('firmware_names must be an array of strings');
-  } else if (Array.isArray(firmware_names)) {
-    if (firmware_names.length > 10) {
-      errors.push('firmware_names must contain at most 10 names');
-    }
-    if (firmware_names.some((name) => typeof name !== 'string' || name.length > 200)) {
-      errors.push('each firmware name must be a string of max 200 characters');
-    }
-  }
-
-  if (firmware_version !== undefined && firmware_version !== null && typeof firmware_version !== 'string') {
-    errors.push('firmware_version must be a string');
-  } else if (typeof firmware_version === 'string' && firmware_version.length > 100) {
-    errors.push('firmware_version must be at most 100 characters');
   }
 
   if (errors.length > 0) {
@@ -220,6 +188,19 @@ const validateWorkOrderNotes = (req, res, next) => {
   next();
 };
 
+const validateWorkOrderFirmware = (req, res, next) => {
+  const { firmware_name, firmware_version } = req.body || {};
+  const errors = [];
+  if (typeof firmware_name !== 'string' || !firmware_name.trim() || firmware_name.trim().length > 200) {
+    errors.push('firmware_name is required and must be at most 200 characters');
+  }
+  if (typeof firmware_version !== 'string' || !firmware_version.trim() || firmware_version.trim().length > 100) {
+    errors.push('firmware_version is required and must be at most 100 characters');
+  }
+  if (errors.length > 0) return next(new ApiError(400, 'Validation failed', errors));
+  next();
+};
+
 module.exports = {
   validateWorkOrderCreate,
   validateGroupCreate,
@@ -231,4 +212,5 @@ module.exports = {
   validateProductionTaskUpdate,
   validateAccessGrant,
   validateWorkOrderNotes,
+  validateWorkOrderFirmware,
 };

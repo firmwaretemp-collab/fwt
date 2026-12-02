@@ -1,5 +1,4 @@
 const workOrderRepository = require('../repositories/workOrderRepository');
-const complexityRepository = require('../repositories/complexityRepository');
 const woItemRepository = require('../repositories/woItemRepository');
 const classificationRepository = require('../repositories/classificationRepository');
 const estimationRepository = require('../repositories/estimationRepository');
@@ -13,10 +12,9 @@ const workOrderAccessRepository = require('../repositories/workOrderAccessReposi
 const { ApiError } = require('../middleware/errorHandler');
 const { buildKeywords } = require('../utils/tokenPolicy');
 const { verifyAssignedCoder } = require('./workOrders/guards');
-const classificationEmailService = require('./classificationEmailService');
 const dateService = require('./dateService');
 
-const reviewItem = async (itemId, { complexity_level_id, notes, keywords, semantic_assist_response, user_id, roles, ip_address, firmware_names, firmware_version }) => {
+const reviewItem = async (itemId, { complexity_level_id, notes, keywords, semantic_assist_response, user_id, roles, ip_address }) => {
   const item = await woItemRepository.findItemWithWorkOrder(itemId);
   if (!item) {
     throw new ApiError(404, 'Work order item not found');
@@ -42,27 +40,9 @@ const reviewItem = async (itemId, { complexity_level_id, notes, keywords, semant
   }
 
   const isFirmware = level.code !== 'L0';
-  const firmwareNames = [];
-  const seenFirmwareNames = new Set();
-  for (const rawName of Array.isArray(firmware_names) ? firmware_names : []) {
-    const name = typeof rawName === 'string' ? rawName.trim() : '';
-    const key = name.toLowerCase();
-    if (!name || seenFirmwareNames.has(key)) continue;
-    seenFirmwareNames.add(key);
-    firmwareNames.push(name);
-  }
-  if (isFirmware && !firmwareNames.length) {
-    throw new ApiError(400, 'firmware_names is required for firmware items (L1-L5)');
-  }
-  const firmwareVersion = typeof firmware_version === 'string' ? firmware_version.trim() : '';
-  if (isFirmware && !firmwareVersion) {
-    throw new ApiError(400, 'firmware_version is required for firmware items (L1-L5)');
-  }
   const reason = notes?.trim()
     ? `Coder review: ${notes?.trim()}`
     : `Coder review confirmed ${level.code} (${level.name})`;
-  const wo = await workOrderRepository.findById(item.work_order_id);
-
   const saved = await classificationRepository.reviewClassification({
     work_order_item_id: itemId,
     fw_related: isFirmware,
@@ -71,25 +51,13 @@ const reviewItem = async (itemId, { complexity_level_id, notes, keywords, semant
     reviewed_by: user_id,
     input_hash: inputHash({
       title: item.title,
-      description: item.description,
       documentation_readiness: item.documentation_readiness ?? null,
     }),
     kb_version: await kbRepository.getCorpusVersion(),
     assist_response: assistResponse,
-    firmware_names: isFirmware ? firmwareNames : [],
   });
   if (!saved) {
     throw new ApiError(409, 'Item review was already completed; reload the queue');
-  }
-
-  // shortcut: first firmware-reviewed item sets the WO firmware; later items do not overwrite it
-  if (isFirmware && !wo.firmware_version_id) {
-    const firmware = await complexityRepository.upsertFirmwareVersion({
-      complexityLevelId: level.id,
-      name: firmwareNames[0],
-      versionCode: firmwareVersion,
-    });
-    await workOrderRepository.setFirmwareVersion(item.work_order_id, firmware.id);
   }
 
   const estimation = await estimationService.createOrUpdateEstimation({
@@ -101,10 +69,9 @@ const reviewItem = async (itemId, { complexity_level_id, notes, keywords, semant
   const learnedKbItem = await kbRepository.upsertCoderLearning({
     item_id: item.id,
     title: item.title,
-    description: item.description,
     fw_related: isFirmware,
     complexity_level_id: level.id,
-    keywords: buildKeywords(item.title, item.description, keywords),
+    keywords: buildKeywords(item.title, keywords),
   });
 
   await auditService.log({
@@ -149,7 +116,7 @@ if (remaining === 0) {
   for (const uid of recipientIds) {
     notificationService.notify({ user_id: uid, status: 'ITEM_REVIEWED', message: `All items in ${item.wo_number} have been reviewed by a FW engineer`, entity_id: item.work_order_id });
   }
-  await classificationEmailService.sendClassificationComplete(item.work_order_id); // plain email to created_by
+  await workOrderRepository.enqueueEmailUpdate(item.work_order_id);
 }
 
   return {
@@ -174,7 +141,7 @@ const correctReviewedItem = async (itemId, { complexity_level_id, reason, user_i
     reviewed_by: user_id,
     complexity_level_id,
     reason: reason?.trim() || null,
-    keywords: item ? buildKeywords(item.title, item.description) : null,
+    keywords: item ? buildKeywords(item.title) : null,
   });
 
   if (correction.error === 'NOT_FOUND') throw new ApiError(404, 'Work order item not found');

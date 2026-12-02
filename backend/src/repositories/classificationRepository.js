@@ -3,8 +3,8 @@ const pool = require('../config/db');
 // Fetch all active KB items for matching
 const findAllKbItems = async () => {
   const result = await pool.query(
-    `SELECT id, kb_code, title, description, keywords, fw_related, complexity_level_id, confidence_score,
-            machine_model_id, machine_model_version_id
+    `SELECT id, kb_code, title, keywords, fw_related, complexity_level_id, confidence_score,
+            machine_model_id
      FROM kb_items
      WHERE is_active = TRUE`
   );
@@ -166,7 +166,6 @@ const reviewClassification = async ({
   input_hash,
   kb_version,
   assist_response,
-  firmware_names,
 }) => {
   const result = await pool.query(
     `UPDATE classifications
@@ -181,11 +180,10 @@ const reviewClassification = async ({
          input_hash = $6,
          kb_version = $7,
          assist_response = $8,
-         firmware_names = $9,
          updated_at = NOW()
      WHERE work_order_item_id = $1 AND status = 'CODER_REVIEW'
      RETURNING *`,
-    [work_order_item_id, fw_related, complexity_level_id, classification_reason, reviewed_by, input_hash || null, kb_version == null ? null : kb_version, assist_response == null ? null : assist_response, firmware_names]
+    [work_order_item_id, fw_related, complexity_level_id, classification_reason, reviewed_by, input_hash || null, kb_version == null ? null : kb_version, assist_response == null ? null : assist_response]
   );
   return result.rows[0] || null;
 };
@@ -196,7 +194,7 @@ const correctReviewedClassification = async ({ work_order_item_id, reviewed_by, 
     await client.query('BEGIN');
 
     const itemResult = await client.query(
-      `SELECT woi.id, woi.work_order_id, woi.item_number, woi.title, woi.description,
+      `SELECT woi.id, woi.work_order_id, woi.item_number, woi.title,
               woi.documentation_readiness, wo.wo_number, wo.status AS work_order_status
        FROM work_order_items woi
        JOIN work_orders wo ON wo.id = woi.work_order_id
@@ -325,14 +323,14 @@ const correctReviewedClassification = async ({ work_order_item_id, reviewed_by, 
 
     const kbResult = await client.query(
       `INSERT INTO kb_items
-         (kb_code, title, description, keywords, fw_related, complexity_level_id, confidence_score,
-          source, is_active, machine_model_id, machine_model_version_id)
-      SELECT $1::varchar(50), woi.title, woi.description,
+         (kb_code, title, keywords, fw_related, complexity_level_id, confidence_score,
+          source, is_active, machine_model_id)
+      SELECT $1::varchar(50), woi.title,
         $5::text,
-        $2::boolean, $3::integer, 99, 'CODER_REVIEW', TRUE, g.machine_model_id, g.machine_model_version_id
+        $2::boolean, $3::integer, 99, 'CODER_REVIEW', TRUE, g.machine_model_id
        FROM work_order_items woi
        LEFT JOIN LATERAL (
-         SELECT g.machine_model_id, g.machine_model_version_id
+         SELECT g.machine_model_id
          FROM work_order_groups g
          WHERE g.id = woi.work_order_group_id
             OR (woi.work_order_group_id IS NULL AND g.work_order_id = woi.work_order_id)
@@ -342,7 +340,6 @@ const correctReviewedClassification = async ({ work_order_item_id, reviewed_by, 
       WHERE woi.id = $4::integer
        ON CONFLICT (kb_code)
        DO UPDATE SET title = EXCLUDED.title,
-         description = EXCLUDED.description,
          keywords = EXCLUDED.keywords,
          fw_related = EXCLUDED.fw_related,
          complexity_level_id = EXCLUDED.complexity_level_id,
@@ -350,7 +347,6 @@ const correctReviewedClassification = async ({ work_order_item_id, reviewed_by, 
          source = EXCLUDED.source,
          is_active = TRUE,
          machine_model_id = EXCLUDED.machine_model_id,
-         machine_model_version_id = EXCLUDED.machine_model_version_id,
          updated_at = NOW()
        RETURNING id, kb_code`,
       [`KB-CODER-${work_order_item_id}`, fwRelated, level.id, work_order_item_id, keywords || null]
@@ -360,12 +356,12 @@ const correctReviewedClassification = async ({ work_order_item_id, reviewed_by, 
     if (item.work_order_status === 'FINALIZED') {
       if (fwRelated) {
         const task = await client.query(
-          `INSERT INTO production_tasks (task_code, work_order_id, work_order_item_id, title, description)
+          `INSERT INTO production_tasks (task_code, work_order_id, work_order_item_id, title)
            VALUES ($1, $2, $3, $4, $5)
            ON CONFLICT (work_order_item_id)
-           DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description, updated_at = NOW()
+           DO UPDATE SET title = EXCLUDED.title, updated_at = NOW()
            RETURNING id`,
-          [`${item.wo_number}-${item.id}`, item.work_order_id, item.id, item.title, item.description]
+          [`${item.wo_number}-${item.id}`, item.work_order_id, item.id, item.title]
         );
         productionTaskChange = { action: 'UPSERTED', task_id: task.rows[0]?.id || null };
       } else {

@@ -17,8 +17,8 @@ const tokenize = (text) => {
   return new Set(normalize(text).split(' ').filter(Boolean));
 };
 
-const buildKeywords = (title, description, extra) => {
-  const words = [...tokenize(`${title} ${description || ''}`)]
+const buildKeywords = (title, extra) => {
+  const words = [...tokenize(`${title}`)]
     .filter((word) => !STOPWORDS.has(word));
   const extras = normalize(extra).split(' ').filter(Boolean);
   return [...new Set([...words, ...extras])].join(',');

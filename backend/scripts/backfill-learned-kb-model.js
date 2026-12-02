@@ -10,11 +10,11 @@ const DRY_RUN = process.argv.includes('--dry-run') || process.env.DRY_RUN === '1
   const rows = (
     await pool.query(
       `SELECT k.id, k.kb_code, k.title,
-              g.machine_model_id, g.machine_model_version_id, mm.model_code
+              g.machine_model_id, mm.model_code
        FROM kb_items k
        LEFT JOIN work_order_items woi ON woi.id = split_part(k.kb_code, '-', 3)::int
        LEFT JOIN LATERAL (
-         SELECT wg.machine_model_id, wg.machine_model_version_id
+         SELECT wg.machine_model_id
          FROM work_order_groups wg
          WHERE wg.id = woi.work_order_group_id
             OR (woi.work_order_group_id IS NULL AND wg.work_order_id = woi.work_order_id)
@@ -53,9 +53,9 @@ const DRY_RUN = process.argv.includes('--dry-run') || process.env.DRY_RUN === '1
   for (const row of resolvable) {
     const res = await pool.query(
       `UPDATE kb_items
-       SET machine_model_id = $2, machine_model_version_id = $3, updated_at = NOW()
+       SET machine_model_id = $2 updated_at = NOW()
        WHERE id = $1 AND machine_model_id IS NULL`,
-      [row.id, row.machine_model_id, row.machine_model_version_id || null]
+      [row.id, row.machine_model_id]
     );
     updated += res.rowCount;
   }

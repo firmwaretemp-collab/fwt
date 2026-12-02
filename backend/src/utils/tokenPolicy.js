@@ -84,8 +84,8 @@ const tokenize = (text) => {
   return out;
 };
 
-const buildKeywords = (title, description, extra) => {
-  const words = [...tokenize(`${title} ${description || ''}`)];
+const buildKeywords = (title, extra) => {
+  const words = [...tokenize(`${title}`)];
   const extras = normalize(extra).split(' ').filter(Boolean)
     .filter((w) => !FUNCTIONAL.has(w) && !isNoise(w))
     .map(canonicalize);

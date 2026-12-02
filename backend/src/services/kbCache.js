@@ -10,14 +10,13 @@ const prepareRow = (row) => ({
   id: row.id,
   kb_code: row.kb_code,
   title: row.title,
-  description: row.description,
   keywords: row.keywords,
   fw_related: row.fw_related,
   complexity_level_id: row.complexity_level_id,
   confidence_score: row.confidence_score,
   machine_model_id: row.machine_model_id,
   machine_model_version_id: row.machine_model_version_id,
-  tokens: tokenize(`${row.title} ${row.description || ''} ${row.keywords || ''}`),
+  tokens: tokenize(`${row.title} ${row.keywords || ''}`),
   normTitle: normalize(row.title || ''),
 });
 

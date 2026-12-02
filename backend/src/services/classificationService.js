@@ -8,7 +8,6 @@ const { decideBest, labelForTier } = require('../services/decider');
 const inputHash = (item) => {
   const parts = [
     normalize(item.title || ''),
-    normalize(item.description || ''),
     item.documentation_readiness || '',
   ];
   return crypto.createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 64);
@@ -16,10 +15,9 @@ const inputHash = (item) => {
 
 //classify each items on wo against kb and rules.
 const classifyItem = async (item, refs) => {
-  const text = normalize(`${item.title} ${item.description || ''}`);
+  const text = normalize(`${item.title}`);
   const itemCtx = {
     machine_model_id: item.machine_model_id ?? null,
-    machine_model_version_id: item.machine_model_version_id ?? null,
   };
 
   // Reference data loads once per analyze call when refs are passed in.
@@ -33,7 +31,7 @@ const classifyItem = async (item, refs) => {
 
   // 1) EXACT MATCH against KB
   const { bestKb, bestKbScore, bestKbBonus, bestKbJTitle, coverageCount, coveredKb, sharedCount } =
-    scoreCandidates(item.title, item.description, kbItems, itemCtx);
+    scoreCandidates(item.title, kbItems, itemCtx);
 
   return decideBest({ bestKb, bestKbScore, bestKbBonus, bestKbJTitle, coverageCount, coveredKb, sharedCount, rules, text });
 };
@@ -57,7 +55,7 @@ const testKbItem = async (kbItemId, sampleText) => {
   else {
     const tierLabel = labelForTier({
       score,
-      isIdentity: normalize(sampleText) === normalize(`${kb.title} ${kb.description || ''}`),
+      isIdentity: normalize(sampleText) === normalize(`${kb.title}`),
       jTitle,
     });
     if (tierLabel) verdict = tierLabel;

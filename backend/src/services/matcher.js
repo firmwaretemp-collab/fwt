@@ -13,16 +13,16 @@ const jaccard = (setA, setB) => {
 
 // Two-stage score: text retrieval first, structured model/version context
 // re-ranks after. Serial numbers never participate in matching.
-const scorePair = (itemTitle, itemDesc, kb, itemCtx) => {
+const scorePair = (itemTitle, kb, itemCtx) => {
   const kbTokens = kb.tokens instanceof Set
     ? kb.tokens
-    : tokenize(`${kb.title} ${kb.description || ''} ${kb.keywords || ''}`);
+    : tokenize(`${kb.title} ${kb.keywords || ''}`);
   const kbTitle = typeof kb.normTitle === 'string' ? kb.normTitle : (kb.title || '');
-  const fullTokens = tokenize(`${itemTitle} ${itemDesc || ''}`);
+  const fullTokens = tokenize(`${itemTitle}`);
   const titleTokens = tokenize(itemTitle);
   const fullScore = Math.max(
     jaccard(fullTokens, kbTokens),
-    diceBigram(`${itemTitle} ${itemDesc || ''}`, kbTitle)
+    diceBigram(`${itemTitle}`, kbTitle)
   );
   const jTitle = jaccard(titleTokens, kbTokens);
   const titleScore = Math.max(
@@ -36,11 +36,11 @@ const scorePair = (itemTitle, itemDesc, kb, itemCtx) => {
 
 const selectCandidates = (preparedRows) => preparedRows;
 
-const scoreCandidates = (itemTitle, itemDesc, kbItems, itemCtx) => {
-  const fullTokens = tokenize(`${itemTitle} ${itemDesc || ''}`);
+const scoreCandidates = (itemTitle, kbItems, itemCtx) => {
+  const fullTokens = tokenize(`${itemTitle}`);
   const kbTokenSet = (kb) => (kb.tokens instanceof Set
     ? kb.tokens
-    : tokenize(`${kb.title} ${kb.description || ''} ${kb.keywords || ''}`));
+    : tokenize(`${kb.title} ${kb.keywords || ''}`));
   let bestKb = null;
   let bestKbScore = 0;
   let bestKbBonus = 0;
@@ -49,7 +49,7 @@ const scoreCandidates = (itemTitle, itemDesc, kbItems, itemCtx) => {
   let coverageCount = 0;
   let coveredKb = null;
   for (const kb of selectCandidates(kbItems)) {
-    const { score, bonus, jTitle } = scorePair(itemTitle, itemDesc, kb, itemCtx);
+    const { score, bonus, jTitle } = scorePair(itemTitle, kb, itemCtx);
     if (score > bestKbScore) {
       secondBestScore = bestKbScore;
       bestKbScore = score;

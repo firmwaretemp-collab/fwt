@@ -9,23 +9,8 @@ export default function useReviewQueue() {
   const [selections, setSelections] = useState({});
   const [assistResponses, setAssistResponses] = useState({});
   const [keywordInputs, setKeywordInputs] = useState({});
-  const [firmwareNames, setFirmwareNames] = useState({});
-  const [firmwareVersions, setFirmwareVersions] = useState({});
-  const firmwareNamesFor = (item) => {
-    const raw = firmwareNames[item.item_id] ?? (item.firmware_names || []).join(', ');
-    return raw.split(',').map((value) => value.trim()).filter(Boolean);
-  };
-  const firmwareVersionFor = (item) => firmwareVersions[item.item_id]?.trim() || '';
   const setLevelSelection = (item, levelId) => {
     setSelections((current) => ({ ...current, [item.item_id]: String(levelId || '') }));
-
-    const selectedLevel = levels.find(
-      (level) => String(level.id) === String(levelId)
-    );
-    if (!selectedLevel || selectedLevel.code === 'L0') {
-      setFirmwareNames((current) => ({ ...current, [item.item_id]: '' }));
-      setFirmwareVersions((current) => ({ ...current, [item.item_id]: '' }));
-    }
   };
   const [reviewing, setReviewing] = useState(null);
   const [page, setPage] = useState(1);
@@ -54,8 +39,6 @@ export default function useReviewQueue() {
     const complexity_level_id = Number(selections[item.item_id]);
     if (!complexity_level_id) return;
     if (item.assist_kb_code && !(assistResponses[item.item_id] || item.assist_response)) return;
-    const selectedLevel = levels.find((level) => String(level.id) === String(complexity_level_id));
-    const isFirmware = selectedLevel && selectedLevel.code !== 'L0';
     setError('');
     setReviewing(item.item_id);
     try {
@@ -63,8 +46,6 @@ export default function useReviewQueue() {
         complexity_level_id,
         keywords: keywordInputs[item.item_id]?.trim() || undefined,
         semantic_assist_response: item.assist_kb_code ? (assistResponses[item.item_id] || item.assist_response || undefined) : undefined,
-        firmware_names: isFirmware ? firmwareNamesFor(item) : [],
-        firmware_version: isFirmware ? (firmwareVersionFor(item) || undefined) : undefined,
       });
       setItems((current) => {
         const remaining = current.filter((currentItem) => currentItem.item_id !== item.item_id);
@@ -105,10 +86,7 @@ export default function useReviewQueue() {
   const assistPending = (item) => !!(item.assist_kb_code && !(assistResponses[item.item_id] || item.assist_response));
 
   const canConfirm = (item) => {
-    const selected = levels.find((level) => String(level.id) === String(selections[item.item_id]));
-    const needsFirmware = selected && selected.code !== 'L0';
-    return !!(selections[item.item_id] && !assistPending(item)
-      && (!needsFirmware || (firmwareNamesFor(item).length > 0 && firmwareVersionFor(item).length > 0)));
+    return !!(selections[item.item_id] && !assistPending(item));
   };
 
   return {
@@ -125,10 +103,6 @@ export default function useReviewQueue() {
     canConfirm,
     keywordInputs,
     setKeywordInputs,
-    firmwareNames,
-    setFirmwareNames,
-    firmwareVersions,
-    setFirmwareVersions,
     reviewing,
     review,
     setError,

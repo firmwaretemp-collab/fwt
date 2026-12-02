@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS classifications (
 
 CREATE TABLE IF NOT EXISTS complexity_level_firmware_names (
   id                  SERIAL PRIMARY KEY,
-  complexity_level_id INT NOT NULL REFERENCES complexity_levels(id) ON DELETE CASCADE,
+  complexity_level_id INT REFERENCES complexity_levels(id) ON DELETE CASCADE,
   name                VARCHAR(200) NOT NULL,
   is_active           BOOLEAN NOT NULL DEFAULT TRUE,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -169,9 +169,6 @@ CREATE TABLE IF NOT EXISTS complexity_level_firmware_names (
 
 CREATE UNIQUE INDEX IF NOT EXISTS complexity_level_firmware_names_ci
   ON complexity_level_firmware_names (complexity_level_id, lower(name));
-
-ALTER TABLE classifications
-  ADD COLUMN IF NOT EXISTS firmware_names TEXT[] NOT NULL DEFAULT '{}';
 
 -- firmware name + version is one global catalog; complexity level is only a tag
 ALTER TABLE complexity_level_firmware_names
@@ -194,6 +191,46 @@ CREATE UNIQUE INDEX IF NOT EXISTS complexity_level_firmware_names_ci
 -- one firmware name/version per work order
 ALTER TABLE work_orders
   ADD COLUMN IF NOT EXISTS firmware_version_id INT REFERENCES complexity_level_firmware_names(id) ON DELETE SET NULL;
+
+-- Migrate unambiguous legacy per-item names to the single Work Order firmware.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'classifications'
+      AND column_name = 'firmware_names'
+  ) THEN
+    INSERT INTO complexity_level_firmware_names (complexity_level_id, name, version_code)
+    SELECT NULL, trim(names.name), ''
+    FROM work_order_items woi
+    JOIN classifications c ON c.work_order_item_id = woi.id
+    CROSS JOIN LATERAL unnest(c.firmware_names) AS names(name)
+    WHERE c.fw_related = TRUE AND trim(names.name) <> ''
+    GROUP BY trim(names.name)
+    ON CONFLICT (lower(name), lower(version_code)) DO NOTHING;
+
+    WITH per_work_order AS (
+      SELECT woi.work_order_id,
+             min(trim(names.name)) AS firmware_name,
+             count(DISTINCT lower(trim(names.name))) AS name_count
+      FROM work_order_items woi
+      JOIN classifications c ON c.work_order_item_id = woi.id
+      CROSS JOIN LATERAL unnest(c.firmware_names) AS names(name)
+      WHERE c.fw_related = TRUE AND trim(names.name) <> ''
+      GROUP BY woi.work_order_id
+      HAVING count(DISTINCT lower(trim(names.name))) = 1
+    )
+    UPDATE work_orders wo
+       SET firmware_version_id = fv.id
+      FROM per_work_order p
+      JOIN complexity_level_firmware_names fv
+        ON lower(fv.name) = lower(p.firmware_name) AND fv.version_code = ''
+     WHERE wo.id = p.work_order_id AND wo.firmware_version_id IS NULL;
+
+    ALTER TABLE classifications DROP COLUMN firmware_names;
+  END IF;
+END $$;
 
 
 -- ESTIMATION FOR ANLYZING
@@ -344,6 +381,22 @@ CREATE TABLE IF NOT EXISTS work_order_comments (
 ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMPTZ;
 ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS estimated_completion_date DATE;
 ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS completion_email_sent_at TIMESTAMPTZ;
+
+-- Durable, coalescing queue for completion/update emails. One pending generation per WO.
+CREATE TABLE IF NOT EXISTS work_order_email_update_queue (
+  work_order_id INT PRIMARY KEY REFERENCES work_orders(id) ON DELETE CASCADE,
+  generation INT NOT NULL DEFAULT 1,
+  sent_generation INT NOT NULL DEFAULT 0,
+  due_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '5 minutes'),
+  attempts INT NOT NULL DEFAULT 0,
+  locked_until TIMESTAMPTZ,
+  last_error TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (generation >= sent_generation)
+);
+CREATE INDEX IF NOT EXISTS idx_wo_email_update_due
+  ON work_order_email_update_queue (due_at)
+  WHERE generation > sent_generation;
 
 -- backfill from the durable assignment audit row (guarded: never overwrites a real value)
 UPDATE work_orders wo

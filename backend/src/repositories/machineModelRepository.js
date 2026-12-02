@@ -27,7 +27,7 @@ const findOrCreateByCode = async (code) => {
   const existing = await findByCode(code);
   if (existing) return existing;
   try {
-    return await createModel({ model_code: code.toUpperCase(), name: code.toUpperCase(), description: null });
+    return await createModel({ model_code: code.toUpperCase(), name: code.toUpperCase()});
   } catch (err) {
     if (err.code === '23505') {
       const recheck = await findByCode(code);
@@ -37,25 +37,24 @@ const findOrCreateByCode = async (code) => {
   }
 };
 
-const createModel = async ({ model_code, name, description }) => {
+const createModel = async ({ model_code, name}) => {
   const result = await pool.query(
-    `INSERT INTO machine_model (model_code, name, description)
-     VALUES ($1, $2, $3)
+    `INSERT INTO machine_model (model_code, name)
+     VALUES ($1, $2)
      RETURNING *`,
-    [model_code, name, description || null]
+    [model_code, name]
   );
   return result.rows[0];
 };
 
-const updateModel = async (id, { model_code, name, description }) => {
+const updateModel = async (id, { model_code, name }) => {
   const result = await pool.query(
     `UPDATE machine_model
      SET model_code = COALESCE($2, model_code),
-         name = COALESCE($3, name),
-         description = COALESCE($4, description)
+         name = COALESCE($3, name)
      WHERE id = $1
      RETURNING *`,
-    [id, model_code, name, description]
+    [id, model_code, name]
   );
   return result.rows[0] || null;
 };

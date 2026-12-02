@@ -16,6 +16,7 @@ module.exports = {
   createWorkOrder: core.createWorkOrder,
   deleteWorkOrder: core.deleteWorkOrder,
   updateWorkOrderNotes: core.updateWorkOrderNotes,
+  updateWorkOrderFirmware: core.updateWorkOrderFirmware,
   assignWorkOrderCoder: core.assignWorkOrderCoder,
   addGroup: groups.addGroup,
   updateGroup: groups.updateGroup,

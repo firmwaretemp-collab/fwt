@@ -142,7 +142,7 @@ const findByWoNumber = async (woNumber) => {
 // Shared SELECT for the coder review queue (assist/suggestion fields included).
 const REVIEW_QUEUE_SQL = `
     SELECT woi.id AS item_id, woi.work_order_id, woi.work_order_group_id, woi.item_number, woi.title,
-            woi.description, wo.wo_number, wo.title AS work_order_title, wo.revision,
+            wo.wo_number, wo.title AS work_order_title, wo.revision,
             fv.name AS work_order_firmware_name,
             fv.version_code AS work_order_firmware_version,
             (SELECT string_agg(DISTINCT mm2.model_code, '; ')
@@ -150,7 +150,7 @@ const REVIEW_QUEUE_SQL = `
                LEFT JOIN machine_model mm2 ON mm2.id = g2.machine_model_id
               WHERE g2.work_order_id = woi.work_order_id) AS machine_model_code,
             
-            c.classification_reason, c.status, c.firmware_names, c.created_at, c.reviewed_at, c.reviewed_by,
+            c.classification_reason, c.status, c.created_at, c.reviewed_at, c.reviewed_by,
             c.assist_kb_id, c.assist_kb_code, c.assist_match_score, c.assist_semantic_margin,
             c.assist_complexity_level_id, c.assist_fw_related, c.assist_response,
             c.review_reason, c.assist_blocked_reason,
@@ -271,10 +271,10 @@ const createWithGroups = async ({ wo_number, customer, created_by, groups, items
       }
       usedNumbers.push(item_number);
       const itemResult = await client.query(
-        `INSERT INTO work_order_items (work_order_id, work_order_group_id, item_number, title, description, quantity)
-         VALUES ($1, NULL, $2, $3, $4, $5)
+        `INSERT INTO work_order_items (work_order_id, work_order_group_id, item_number, title, quantity)
+         VALUES ($1, NULL, $2, $3, $4)
          RETURNING *`,
-        [wo.id, item_number, item.title, item.description ?? null, item.quantity || 1]
+        [wo.id, item_number, item.title, item.quantity || 1]
       );
       createdItems.push(itemResult.rows[0]);
     }
@@ -344,8 +344,6 @@ const reviseWithGroups = async ({ id, customer, groups, items, revision }) => {
     );
     const wo = woResult.rows[0];
 
-    // ponytail: deleting items cascades their classifications/estimations/matches;
-    // production tasks are cleared explicitly so the revised WO re-enters at ANALYZED clean.
     await client.query('DELETE FROM production_tasks WHERE work_order_id = $1', [id]);
     await client.query('DELETE FROM work_order_items WHERE work_order_id = $1', [id]);
     await client.query('DELETE FROM work_order_groups WHERE work_order_id = $1', [id]);
@@ -374,10 +372,10 @@ const reviseWithGroups = async ({ id, customer, groups, items, revision }) => {
       }
       usedNumbers.push(item_number);
       const itemResult = await client.query(
-        `INSERT INTO work_order_items (work_order_id, work_order_group_id, item_number, title, description, quantity)
-         VALUES ($1, NULL, $2, $3, $4, $5)
+        `INSERT INTO work_order_items (work_order_id, work_order_group_id, item_number, title, quantity)
+         VALUES ($1, NULL, $2, $3, $4)
          RETURNING *`,
-        [id, item_number, item.title, item.description ?? null, item.quantity || 1]
+        [id, item_number, item.title, item.quantity || 1]
       );
       createdItems.push(itemResult.rows[0]);
     }
@@ -523,10 +521,27 @@ const canSendClassificationEmail = async (workOrderId) => {
     `SELECT 1
      FROM work_orders wo
      WHERE wo.id = $1
-       AND wo.completion_email_sent_at IS NULL
        AND wo.assigned_coder_id IS NOT NULL
        AND wo.estimated_completion_date IS NOT NULL
-       AND wo.status = 'ANALYZED'
+      AND wo.status IN ('ANALYZED', 'FINALIZED', 'PRODUCTION', 'READY_TO_CLOSE', 'COMPLETED')
+       AND NOT EXISTS (
+         SELECT 1 FROM work_order_items woi
+         LEFT JOIN classifications c ON c.work_order_item_id = woi.id
+         WHERE woi.work_order_id = wo.id
+           AND (c.id IS NULL OR c.status NOT IN ('CLASSIFIED', 'NON_FIRMWARE'))
+       )
+       AND (
+         NOT EXISTS (
+           SELECT 1 FROM work_order_items woi
+           JOIN classifications c ON c.work_order_item_id = woi.id
+           WHERE woi.work_order_id = wo.id AND c.fw_related = TRUE
+         )
+         OR EXISTS (
+           SELECT 1 FROM complexity_level_firmware_names fw
+           WHERE fw.id = wo.firmware_version_id
+             AND trim(fw.name) <> '' AND trim(fw.version_code) <> ''
+         )
+       )
        AND NOT EXISTS (
          SELECT 1 FROM work_order_items woi
          JOIN classifications c ON c.work_order_item_id = woi.id
@@ -535,26 +550,6 @@ const canSendClassificationEmail = async (workOrderId) => {
     [workOrderId]
   );
   return result.rowCount > 0;
-};
-
-const claimClassificationEmail = async (workOrderId) => {
-  const result = await pool.query(
-    `UPDATE work_orders
-     SET completion_email_sent_at = NOW()
-     WHERE id = $1 AND completion_email_sent_at IS NULL
-     RETURNING completion_email_sent_at::text AS claimed_at`,
-    [workOrderId]
-  );
-  return result.rows[0]?.claimed_at || null;
-};
-
-const releaseClassificationEmailClaim = async (workOrderId, claimedAt) => {
-  await pool.query(
-    `UPDATE work_orders
-     SET completion_email_sent_at = NULL
-     WHERE id = $1 AND completion_email_sent_at::text = $2`,
-    [workOrderId, claimedAt]
-  );
 };
 
 const findClassificationEmailDataByWorkOrderId = async (workOrderId) => {
@@ -573,7 +568,7 @@ const findClassificationEmailDataByWorkOrderId = async (workOrderId) => {
   );
   const items = await pool.query(
     `SELECT woi.item_number, woi.title,
-            c.fw_related, c.complexity_level_id, c.firmware_names,
+            c.fw_related, c.complexity_level_id,
             cl.code AS complexity_code, cl.name AS complexity_name
      FROM work_order_items woi
      JOIN classifications c ON c.work_order_item_id = woi.id
@@ -585,14 +580,110 @@ const findClassificationEmailDataByWorkOrderId = async (workOrderId) => {
   return { workOrder: wo.rows[0] || null, items: items.rows };
 };
 
-const setFirmwareVersion = async (workOrderId, firmwareVersionId) => {
+const updateFirmwareVersion = async (workOrderId, firmwareVersionId) => {
   const result = await pool.query(
     `UPDATE work_orders SET firmware_version_id = $2
-     WHERE id = $1 AND firmware_version_id IS NULL
+     WHERE id = $1
      RETURNING id`,
     [workOrderId, firmwareVersionId]
   );
   return result.rows[0] || null;
+};
+
+const ensureEmailUpdateQueueTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS work_order_email_update_queue (
+      work_order_id INT PRIMARY KEY REFERENCES work_orders(id) ON DELETE CASCADE,
+      generation INT NOT NULL DEFAULT 1,
+      sent_generation INT NOT NULL DEFAULT 0,
+      due_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '5 minutes'),
+      attempts INT NOT NULL DEFAULT 0,
+      locked_until TIMESTAMPTZ,
+      last_error TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      CHECK (generation >= sent_generation)
+    );
+    CREATE INDEX IF NOT EXISTS idx_wo_email_update_due
+      ON work_order_email_update_queue (due_at)
+      WHERE generation > sent_generation;
+  `);
+};
+
+const enqueueEmailUpdate = async (workOrderId) => {
+  await pool.query(
+    `INSERT INTO work_order_email_update_queue (work_order_id, generation, sent_generation, due_at)
+     VALUES ($1, 1, 0, NOW() + INTERVAL '5 minutes')
+     ON CONFLICT (work_order_id)
+     DO UPDATE SET generation = work_order_email_update_queue.generation + 1,
+                   due_at = NOW() + INTERVAL '5 minutes',
+                   attempts = 0, last_error = NULL, updated_at = NOW()`,
+    [workOrderId]
+  );
+};
+
+const claimDueEmailUpdates = async (limit = 20) => {
+  const result = await pool.query(
+    `WITH due AS (
+       SELECT work_order_id
+       FROM work_order_email_update_queue
+       WHERE generation > sent_generation
+         AND due_at <= NOW()
+         AND (locked_until IS NULL OR locked_until < NOW())
+       ORDER BY due_at ASC
+       LIMIT $1
+         FOR UPDATE SKIP LOCKED
+     )
+     UPDATE work_order_email_update_queue q
+        SET locked_until = NOW() + INTERVAL '10 minutes',
+            attempts = attempts + 1,
+            updated_at = NOW()
+       FROM due
+      WHERE q.work_order_id = due.work_order_id
+      RETURNING q.work_order_id, q.generation, q.attempts`,
+    [limit]
+  );
+  return result.rows;
+};
+
+const markEmailUpdateSent = async (workOrderId, generation) => {
+  await pool.query(
+    `UPDATE work_order_email_update_queue
+        SET sent_generation = GREATEST(sent_generation, $2),
+            due_at = CASE WHEN generation <= $2 THEN NOW() ELSE due_at END,
+            locked_until = NULL, last_error = NULL, updated_at = NOW()
+      WHERE work_order_id = $1`,
+    [workOrderId, generation]
+  );
+};
+
+const deferEmailUpdate = async (workOrderId, delayMinutes = 5, reason = null) => {
+  await pool.query(
+    `UPDATE work_order_email_update_queue
+        SET due_at = NOW() + ($2 * INTERVAL '1 minute'),
+            locked_until = NULL, last_error = $3, updated_at = NOW()
+      WHERE work_order_id = $1`,
+    [workOrderId, delayMinutes, reason]
+  );
+};
+
+const retryEmailUpdate = async (workOrderId, attempts, reason) => {
+  const delaySeconds = Math.min(3600, 30 * (2 ** Math.min(Math.max(attempts - 1, 0), 7)));
+  await pool.query(
+    `UPDATE work_order_email_update_queue
+        SET due_at = NOW() + ($2 * INTERVAL '1 second'),
+            locked_until = NULL, last_error = $3, updated_at = NOW()
+      WHERE work_order_id = $1`,
+    [workOrderId, delaySeconds, String(reason || 'Email update failed').slice(0, 2000)]
+  );
+};
+
+const markCompletionEmailSent = async (workOrderId) => {
+  await pool.query(
+    `UPDATE work_orders
+        SET completion_email_sent_at = COALESCE(completion_email_sent_at, NOW())
+      WHERE id = $1`,
+    [workOrderId]
+  );
 };
 
 module.exports = {
@@ -615,8 +706,13 @@ module.exports = {
   findItemNumbersByWorkOrderId,
   countCoderReviewRemainingByWorkOrderId,
   canSendClassificationEmail,
-  claimClassificationEmail,
-  releaseClassificationEmailClaim,
   findClassificationEmailDataByWorkOrderId,
-  setFirmwareVersion,
+  updateFirmwareVersion,
+  ensureEmailUpdateQueueTable,
+  enqueueEmailUpdate,
+  claimDueEmailUpdates,
+  markEmailUpdateSent,
+  deferEmailUpdate,
+  retryEmailUpdate,
+  markCompletionEmailSent,
 };

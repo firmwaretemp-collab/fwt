@@ -7,7 +7,7 @@ const PATH_LEXICAL = 'lexical';
 const PATH_SEMANTIC = 'semantic';
 const PATH_REVIEW = 'review';
 
-const composeText = (item) => `${item.title || ''} ${item.description || ''}`.trim();
+const composeText = (item) => `${item.title || ''}`.trim();
 
 const trySemanticDecision = async (item, semantic) => {
   const none = (reason, detail) => ({
@@ -24,7 +24,7 @@ const trySemanticDecision = async (item, semantic) => {
       itemText: composeText(item),
       matches: semantic.topMatches,
       margin: semantic.margin,
-      rowText: `${row.title || ''} ${row.description || ''}`,
+      rowText: `${row.title || ''} `,
       row,
     });
   } catch {

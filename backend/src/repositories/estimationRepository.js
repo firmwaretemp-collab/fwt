@@ -3,7 +3,7 @@ const pool = require('../config/db');
 // Fetch a complexity level by id (single source of truth for fixed hours)
 const findComplexityLevelById = async (id) => {
   const result = await pool.query(
-    `SELECT id, code, name, description,
+    `SELECT id, code, name,
             requirement_review_h, code_development_h, peer_review_fixing_h,
             bench_testing_h, unit_testing_h, total_hours
      FROM complexity_levels
@@ -16,7 +16,7 @@ const findComplexityLevelById = async (id) => {
 // Fetch an active complexity level by code (e.g. 'L0' for non-firmware)
 const findComplexityLevelByCode = async (code) => {
   const result = await pool.query(
-    `SELECT id, code, name, description,
+    `SELECT id, code, name,
             requirement_review_h, code_development_h, peer_review_fixing_h,
             bench_testing_h, unit_testing_h, total_hours
      FROM complexity_levels

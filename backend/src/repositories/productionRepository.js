@@ -96,12 +96,11 @@ const finalizeWithProductionTasks = async (workOrderId) => {
     if (summary.has_firmware) {
       const taskResult = await client.query(
         `INSERT INTO production_tasks
-           (task_code, work_order_id, work_order_item_id, title, description)
+           (task_code, work_order_id, work_order_item_id, title)
          SELECT wo.wo_number || '-' || woi.id AS task_code,
                 wo.id,
                 woi.id,
-                woi.title,
-                woi.description
+                woi.title
          FROM work_orders wo
          JOIN work_order_items woi ON woi.work_order_id = wo.id
          JOIN classifications c ON c.work_order_item_id = woi.id
@@ -109,9 +108,8 @@ const finalizeWithProductionTasks = async (workOrderId) => {
          ON CONFLICT (work_order_item_id)
          DO UPDATE SET
            title = EXCLUDED.title,
-           description = EXCLUDED.description,
            updated_at = NOW()
-         RETURNING id, task_code, work_order_id, work_order_item_id, title, description, completed,
+         RETURNING id, task_code, work_order_id, work_order_item_id, title, completed,
                    created_at, updated_at`,
         [workOrderId]
       );

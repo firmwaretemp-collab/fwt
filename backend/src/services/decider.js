@@ -8,7 +8,7 @@ const contextNote = (bonus) => {
 
 // POLICY (frozen): tiers, labels, statuses, confidence, rules, fallback. No scoring math.
 const isDeterministicIdentity = (text, kb) =>
-  text === normalize(`${kb.title} ${kb.description || ''}`);
+  text === normalize(`${kb.title}`);
 
 // Dice-corroboration floor: a Dice-driven candidate enters the strong tier only
 // with supporting title-word evidence. Read at call time so ablation can sweep

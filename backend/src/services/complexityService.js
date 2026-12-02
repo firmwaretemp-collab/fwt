@@ -37,7 +37,6 @@ const create = async (body) => {
   const name = String(body.name || '').trim();
   if (!code) throw new ApiError(400, 'Code is required');
   if (!name) throw new ApiError(400, 'Name is required');
-  assertOptionalString(body.description, 'description');
   const existing = await complexityRepository.findByCode(code);
   if (existing) throw new ApiError(409, 'Complexity level code already exists');
   const hours = normalizeHours(body);

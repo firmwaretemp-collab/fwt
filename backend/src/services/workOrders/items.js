@@ -27,7 +27,7 @@ const generateItemNumber = async (work_order_id) => {
   return String(next);
 };
 
-const addItem = async (work_order_id, { work_order_group_id, item_number, title, description, quantity, documentation_readiness, user_id, roles, ip_address }) => {
+const addItem = async (work_order_id, { work_order_group_id, item_number, title, quantity, user_id, roles, ip_address }) => {
   const wo = await workOrderRepository.findById(work_order_id);
   if (!wo) {
     throw new ApiError(404, 'Work order not found');
@@ -48,7 +48,6 @@ const addItem = async (work_order_id, { work_order_group_id, item_number, title,
     item_number: await generateItemNumber(work_order_id),
     title: capitalizeWords(title),
     quantity,
-    documentation_readiness,
   });
 
   await auditService.log({
@@ -64,7 +63,7 @@ const addItem = async (work_order_id, { work_order_group_id, item_number, title,
   return item;
 };
 
-const updateItem = async (id, { title, description, quantity, documentation_readiness, user_id, roles, ip_address }) => {
+const updateItem = async (id, { title, quantity, user_id, roles, ip_address }) => {
   const existing = await woItemRepository.findItemById(id);
   if (!existing) {
     throw new ApiError(404, 'Work order item not found');
@@ -73,13 +72,10 @@ const updateItem = async (id, { title, description, quantity, documentation_read
   const parent = await workOrderRepository.findById(existing.work_order_id);
   await assertCanEditWorkOrder(parent || { id: existing.work_order_id, created_by: null }, user_id, roles);
   assertNotFinalized(parent, 'items');
-  const textChanged = (title !== undefined && title !== existing.title)
-    || (documentation_readiness !== undefined && documentation_readiness !== null
-        && documentation_readiness !== existing.documentation_readiness);
+  const textChanged = (title !== undefined && title !== existing.title);
   const item = await woItemRepository.updateItem(id, {
     title: title !== undefined ? capitalizeWords(title) : title,
     quantity,
-    documentation_readiness,
   });
   const workOrderStatus = parent ? parent.status : null;
   await auditService.log({
@@ -88,7 +84,7 @@ const updateItem = async (id, { title, description, quantity, documentation_read
     entity_type: 'WORK_ORDER_ITEM',
     entity_id: item.id,
     work_order_id: item.work_order_id,
-    details: { item_number: item.item_number, changes: { title, quantity, documentation_readiness } },
+    details: { item_number: item.item_number, changes: { title, quantity} },
     ip_address,
   });
   await lifecycle.analyzeQuietly(existing.work_order_id, { user_id, roles, ip_address });

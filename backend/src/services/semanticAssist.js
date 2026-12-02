@@ -9,7 +9,7 @@ const ASSIST_TIMEOUT_MS = Number(process.env.SEMANTIC_TIMEOUT_MS) || 10000;
 
 const enabled = () => process.env.SEMANTIC_ENABLED !== '0';
 
-const composeText = (item) => `${item.title || ''} ${item.description || ''}`.trim();
+const composeText = (item) => `${item.title || ''}`.trim();
 
 const evaluateAssistRule = async ({ itemText, lexicalStatus, matches, margin, scoreFloor, resolveRow }) => {
   const none = (reasons, extra) => ({ suggestion: null, blocked: { reasons, ...(extra || {}) } });
@@ -26,7 +26,7 @@ const evaluateAssistRule = async ({ itemText, lexicalStatus, matches, margin, sc
   if (!row) {
     return none(['ROW_UNRESOLVED'], { kbCode: top.kbCode, score: top.score, margin });
   }
-  const rowText = `${row.title || ''} ${row.description || ''}`.trim();
+  const rowText = `${row.title || ''}`.trim();
   const gate = policy.checkCodeAgreement(
     policy.extractCodeTokens(itemText || ''),
     policy.extractCodeTokens(rowText)

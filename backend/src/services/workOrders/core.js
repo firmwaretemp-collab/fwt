@@ -1,4 +1,5 @@
 ﻿const workOrderRepository = require('../../repositories/workOrderRepository');
+const complexityRepository = require('../../repositories/complexityRepository');
 const userRepository = require('../../repositories/userRepository');
 const auditService = require('../auditService');
 const classificationService = require('../classificationService');
@@ -8,7 +9,6 @@ const productionRepository = require('../../repositories/productionRepository');
 const woItemRepository = require('../../repositories/woItemRepository');
 const grantStatusRepository = require('../../repositories/grantStatusRepository');
 const dateService = require('../dateService');
-const classificationEmailService = require('../classificationEmailService');
 
 const { ApiError } = require('../../middleware/errorHandler');
 const { validatePagination, paginatedPayload } = require('../../utils/pagination');
@@ -209,6 +209,39 @@ const updateWorkOrderNotes = async (id, { notes, user_id, roles, ip_address }) =
   return wo;
 };
 
+const updateWorkOrderFirmware = async (id, { firmware_name, firmware_version, user_id, roles, ip_address }) => {
+  const existing = await workOrderRepository.findById(id);
+  if (!existing) throw new ApiError(404, 'Work order not found');
+  const userRoles = roles || [];
+  if (!userRoles.includes('ADMIN')) await verifyAssignedCoder(existing, user_id, userRoles);
+  if (['PRODUCTION', 'READY_TO_CLOSE', 'COMPLETED'].includes(existing.status)) {
+    throw new ApiError(400, 'Firmware details cannot be changed after production starts');
+  }
+
+  const name = firmware_name.trim();
+  const versionCode = firmware_version.trim();
+  const firmware = await complexityRepository.upsertFirmwareVersion({ name, versionCode });
+  await workOrderRepository.updateFirmwareVersion(id, firmware.id);
+  const updated = await workOrderRepository.findById(id);
+  await auditService.log({
+    user_id,
+    action: 'WORK_ORDER_FIRMWARE_UPDATED',
+    entity_type: 'WORK_ORDER',
+    entity_id: updated.id,
+    work_order_id: updated.id,
+    details: {
+      wo_number: updated.wo_number,
+      firmware_name: firmware.name,
+      firmware_version: firmware.version_code,
+      previous_firmware_version_id: existing.firmware_version_id,
+      firmware_version_id: firmware.id,
+    },
+    ip_address,
+  });
+  await workOrderRepository.enqueueEmailUpdate(id);
+  return updated;
+};
+
 const assignWorkOrderCoder = async (id, { coder_id, user_id, ip_address }) => {
   const existing = await workOrderRepository.findById(id);
   if (!existing) {
@@ -242,7 +275,7 @@ const assignWorkOrderCoder = async (id, { coder_id, user_id, ip_address }) => {
 
   const estimatedCompletionDate = await dateService.recalculateEta(id);
   if (existing.assigned_coder_id == null) {
-    await classificationEmailService.sendClassificationComplete(id);
+    await workOrderRepository.enqueueEmailUpdate(id);
   }
   return { ...wo, estimated_completion_date: estimatedCompletionDate };
 };
@@ -255,5 +288,6 @@ module.exports = {
   createWorkOrder,
   deleteWorkOrder,
   updateWorkOrderNotes,
+  updateWorkOrderFirmware,
   assignWorkOrderCoder,
 };

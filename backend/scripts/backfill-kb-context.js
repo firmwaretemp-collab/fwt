@@ -15,8 +15,8 @@ const apply = process.argv.includes('--apply');
 (async () => {
   const rows = (await pool.query(
     `SELECT kb.id, kb.kb_code, woi.id AS item_id,
-            g.machine_model_id, g.machine_model_version_id,
-            kb.machine_model_id AS kb_model, kb.machine_model_version_id AS kb_version
+            g.machine_model_id,
+            kb.machine_model_id AS kb_model
      FROM kb_items kb
      JOIN work_order_items woi ON woi.id = NULLIF(REGEXP_REPLACE(kb.kb_code, '^KB-CODER-', ''), '')::int
      LEFT JOIN work_order_groups g ON g.id = woi.work_order_group_id
@@ -26,13 +26,13 @@ const apply = process.argv.includes('--apply');
 
   let changed = 0;
   for (const r of rows) {
-    if (r.kb_model === r.machine_model_id && r.kb_version === r.machine_model_version_id) continue;
+    if (r.kb_model === r.machine_model_id) continue;
     changed++;
-    console.log(`${apply ? 'APPLY' : 'DRYRUN'} ${r.kb_code}: model ${r.kb_model}/${r.kb_version} -> ${r.machine_model_id}/${r.machine_model_version_id}`);
+    console.log(`${apply ? 'APPLY' : 'DRYRUN'} ${r.kb_code}: model ${r.kb_model}/${r.kb_version} -> ${r.machine_model_id}`);
     if (apply) {
       await pool.query(
-        `UPDATE kb_items SET machine_model_id = $2, machine_model_version_id = $3, updated_at = NOW() WHERE id = $1`,
-        [r.id, r.machine_model_id, r.machine_model_version_id]
+        `UPDATE kb_items SET machine_model_id = $2, updated_at = NOW() WHERE id = $1`,
+        [r.id, r.machine_model_id]
       );
     }
   }

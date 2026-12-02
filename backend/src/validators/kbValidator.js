@@ -38,9 +38,6 @@ const collectErrors = (body, requireCore) => {
   if (b.is_active !== undefined && typeof b.is_active !== 'boolean') {
     errors.push('is_active must be a boolean');
   }
-  if (b.description !== undefined && b.description !== null && typeof b.description !== 'string') {
-    errors.push('description must be a string or null');
-  }
   if (b.keywords !== undefined && b.keywords !== null && typeof b.keywords !== 'string') {
     errors.push('keywords must be a string or null');
   }

@@ -10,7 +10,7 @@ let builds = 0;
 let hits = 0;
 let rebuildInFlight = null;
 
-const composeText = (row) => `${row.title || ''} ${row.description || ''} ${row.keywords || ''}`.trim();
+const composeText = (row) => `${row.title || ''} ${row.keywords || ''}`.trim();
 
 const rebuild = async (version) => {
   if (rebuildInFlight) return rebuildInFlight;

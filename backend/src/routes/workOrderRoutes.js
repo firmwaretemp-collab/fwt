@@ -23,6 +23,7 @@ const {
   validateProductionTaskUpdate,
   validateAccessGrant,
   validateWorkOrderNotes,
+  validateWorkOrderFirmware,
 } = require('../validators/workOrderValidator');
 
 const router = express.Router();
@@ -94,6 +95,7 @@ router.post('/:id/reopen', authorize('ADMIN'), requireIntegerParams('id'), produ
 
 router.put('/:id/admin-status', authorize('ADMIN'), requireIntegerParams('id'), grantStatusController.adminChangeStatus);
 router.put('/:id/notes', authorize('CODER'), requireIntegerParams('id'), validateWorkOrderNotes, workOrderController.updateNotes);
+router.put('/:id/firmware', authorize('CODER'), requireIntegerParams('id'), validateWorkOrderFirmware, workOrderController.updateFirmware);
 
 router.get('/:id/comments', authorize('PM', 'CODER'), requireIntegerParams('id'), commentController.listComments);
 router.post('/:id/comments', authorize('PM', 'CODER'), requireIntegerParams('id'), commentController.createComment);

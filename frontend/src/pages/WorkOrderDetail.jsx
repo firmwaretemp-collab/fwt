@@ -12,12 +12,14 @@ import StatusBadge, {statusBadgeMeta} from '../components/StatusBadge';
 
 export default function WorkOrderDetail() {
   const { hasRole, user } = useAuth();
+  const [firmwareFormOpen, setFirmwareFormOpen] = useState(false);
   const isCoder = hasRole('CODER');
   const {
     wo, error, loading, analyzing, finalizing, startingProduction, completing, savingTaskId, message,
     correctionLevels, correctionForm, correctingItemId, correctionConfirmOpen, correctionConfirmMessage,
     beginCorrection, cancelCorrection, updateCorrectionForm, saveCorrection, confirmCorrection,
     handleItemChange, handleEditItem, handleUpdateItem, cancelEdit,
+    firmwareForm, setFirmwareForm, savingFirmware, handleSaveFirmware: saveFirmware,
     showAddItemForm, openAddItem, handleAddItem, handleDeleteItem, handleAnalyze, handleFinalize,
     finalizeConfirm, startConfirm, completeConfirm,
     openFinalizeConfirm, closeFinalizeConfirm, openStartConfirm, closeStartConfirm,
@@ -37,6 +39,10 @@ export default function WorkOrderDetail() {
     pendingRevoke, setPendingRevoke,
     deleteItemConfirm, openDeleteItemConfirm, closeDeleteItemConfirm,
   } = useWorkOrderDetail();
+  const handleSaveFirmware = async (event) => {
+    const saved = await saveFirmware(event);
+    if (saved) setFirmwareFormOpen(false);
+  };
 
   useValueToast(error);
   useValueToast(message, 'success');
@@ -69,6 +75,9 @@ export default function WorkOrderDetail() {
   const assignedCoderId = wo.assigned_coder_id;
   const isAssignedToMe = hasRole('CODER') && assignedCoderId != null && user && Number(assignedCoderId) === Number(user.id);
   const blockedByAssignment = hasRole('CODER') && !hasRole('ADMIN') && assignedCoderId != null && !isAssignedToMe;
+  const canEditFirmware = (hasRole('ADMIN') || (isCoder && isAssignedToMe))
+    && !['PRODUCTION', 'READY_TO_CLOSE', 'COMPLETED'].includes(wo.status);
+  const hasFirmwareItems = items.some((item) => item.fw_related === true);
   const canStartProduction = Boolean(
     isCoder && assignedCoderId != null && user && Number(assignedCoderId) === Number(user.id)
   );
@@ -109,6 +118,72 @@ export default function WorkOrderDetail() {
         onRequestStatusChange={setPendingStatus}
         canStartProduction={canStartProduction}
       />
+
+      {hasFirmwareItems && (
+        <section className="panel mb-16">
+          <div className="flex justify-between align-center mb-8">
+            <h3>Work Order Firmware Details</h3>
+             {canEditFirmware && (
+              <button
+                className="btn btn-secondary btn-sm"
+                type="button"
+                onClick={() => setFirmwareFormOpen((open) => !open)}
+              >
+                {firmwareFormOpen ? 'Cancel' : 'Edit'}
+              </button>
+            )}
+          </div>
+
+        {!firmwareFormOpen || !canEditFirmware ? (
+          <div className="form-grid">
+            <div className="form-row">
+              <label>Firmware Name</label>
+              <div>{wo.firmware_name || '-'}</div>
+            </div>
+            <div className="form-row">
+              <label>Firmware Version</label>
+              <div>{wo.firmware_version || '-'}</div>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSaveFirmware}>
+            <div className="form-grid">
+              <div className="form-row">
+                <label htmlFor="work-order-firmware-name">Firmware Name</label>
+                <input
+                  id="work-order-firmware-name"
+                  className="wo-input-text"
+                  maxLength={200}
+                  value={firmwareForm.firmware_name}
+                  onChange={(event) => setFirmwareForm((current) => ({ ...current, firmware_name: event.target.value }))}
+                  disabled={savingFirmware}
+                  required
+                />
+              </div>
+              <div className="form-row">
+                <label htmlFor="work-order-firmware-version">Firmware Version</label>
+                <input
+                  id="work-order-firmware-version"
+                  className="wo-input-text"
+                  maxLength={100}
+                  value={firmwareForm.firmware_version}
+                  onChange={(event) => setFirmwareForm((current) => ({ ...current, firmware_version: event.target.value }))}
+                  disabled={savingFirmware}
+                  required
+                />
+              </div>
+            </div>
+            <button
+              className="btn"
+              type="submit"
+              disabled={savingFirmware || !firmwareForm.firmware_name.trim() || !firmwareForm.firmware_version.trim()}
+            >
+              {savingFirmware ? 'Saving...' : 'Save'}
+            </button>
+          </form>
+        )}
+        </section>
+      )}
 
       <WOModelSerial 
         wo={wo}

@@ -6,8 +6,6 @@ async function migrate() {
   try {
     await client.query('ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS machine_model_id INT REFERENCES machine_model(id)');
     console.log('Added machine_model_id column');
-    await client.query('ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS machine_model_version_id INT REFERENCES machine_model_ver(id)');
-    console.log('Added machine_model_version_id column');
 
     await client.query(`INSERT INTO machine_model (model_code, name) VALUES
       ('FWX-100', 'FWX-100 Series', 'Base firmware platform for standard production units'),

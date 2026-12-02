@@ -9,7 +9,7 @@ const kbCache = require('../src/services/kbCache');
   const set = JSON.parse(fs.readFileSync(
     path.join(__dirname, '..', 'tests', 'evaluation', 'business-eval-set.json'), 'utf8'));
   const prepared = await kbCache.getPreparedKb();
-  const ctx = { machine_model_id: 1, machine_model_version_id: 1 };
+  const ctx = { machine_model_id: 1};
 
   const inputs = [
     ...probes.map((p) => ({ id: `probe-${p.id}`, title: p.title })),

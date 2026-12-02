@@ -9,7 +9,7 @@ const SHADOW_TOP_K = Number(process.env.SEMANTIC_TOP_K) || 3;
 
 const enabled = () => process.env.SEMANTIC_ENABLED !== '0';
 
-const composeText = (item) => `${item.title || ''} ${item.description || ''}`.trim();
+const composeText = (item) => `${item.title || ''}`.trim();
 
 const shadowSemantic = async (item) => {
   const t0 = Date.now();
