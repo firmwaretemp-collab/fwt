@@ -116,6 +116,7 @@ const deleteItem = async (id, { user_id, roles, ip_address }) => {
   });
   if (remainingItems > 0) {
     await lifecycle.analyzeQuietly(existing.work_order_id, { user_id, roles, ip_address });
+    await workOrderRepository.clearNoFWItems(existing.work_order_id);
   }
   return { id };
 };

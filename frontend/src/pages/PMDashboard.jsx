@@ -8,11 +8,11 @@ import WoDashboardList, { DASHBOARD_WO_COLUMNS } from './WoDashboardList';
 import useDashboardWoList from './useDashboardWoList';
 
 const STATUS_COLORS = {
-  ANALYZED: 'var(--danger)',
-  FINALIZED: 'var(--danger)',
-  PRODUCTION: 'var(--warning)',
-  READY_TO_CLOSE: 'var(--info)',
-  COMPLETED: 'var(--success)',
+  ANALYZED: 'var(--warning)',
+  FINALIZED: 'var(--warning)',
+  PRODUCTION: 'var(--success)',
+  READY_TO_CLOSE: 'var(--muted)',
+  COMPLETED: 'var(--info)',
 };
 
 function TrendTooltip({ active, payload, label }) {

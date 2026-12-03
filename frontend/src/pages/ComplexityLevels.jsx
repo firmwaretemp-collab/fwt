@@ -156,8 +156,8 @@ export default function ComplexityLevels() {
         isOpen={!!deleteTarget}
         onClose={closeDeleteConfirm}
         onConfirm={confirmDelete}
-        title="Deactivate Complexity Level?"
-        message={`Deactivate complexity level ${deleteTarget?.code} — ${deleteTarget?.name}?`}
+        title="Delete Complexity Level?"
+        message={`Delete complexity level ${deleteTarget?.code} — ${deleteTarget?.name}?`}
         confirmLabel="Deactivate"
         confirmVariant="danger"
         loading={deleting}

@@ -731,6 +731,13 @@ textarea {
   margin-bottom: 12px;
 }
 
+.field-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--danger, #dc2626);
+  font-size: 0.875rem;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -743,6 +750,7 @@ textarea {
   gap: 6px;
   margin-right: 12px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 /* Badges */

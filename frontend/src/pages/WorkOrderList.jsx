@@ -235,6 +235,7 @@ export default function WorkOrderList() {
                 <th className="text-right">Total Est. Hours</th>
                 <th>Created By</th>
                 <th>Created At</th>
+                <th>Completed Est</th>
                 {isAdmin && <th className="text-center">Actions</th>}
               </tr>
             </thead>
@@ -249,6 +250,7 @@ export default function WorkOrderList() {
                   <td className="text-right">{Number(wo.total_estimated_hours).toFixed(2)} h</td>
                   <td>{wo.created_by_name || '-'}</td>
                   <td>{new Date(wo.created_at).toLocaleDateString()}</td>
+                  <td>{wo.estimated_completion_date ? new Date(wo.estimated_completion_date).toLocaleDateString() : '-'}</td>
                   {isAdmin && (
                     <td className="text-center">
                       <button type="button" className="btn btn-danger" onClick={() => setDeleteTarget(wo)} disabled={deleting}>

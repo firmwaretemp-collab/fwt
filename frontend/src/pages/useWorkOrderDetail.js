@@ -24,6 +24,7 @@ export default function useWorkOrderDetail() {
   const [pendingStatus, setPendingStatus] = useState(null);
   const [itemForm, setItemForm] = useState(emptyItemForm);
   const [firmwareForm, setFirmwareForm] = useState({ firmware_name: '', firmware_version: '' });
+  const [firmwareCatalog, setFirmwareCatalog] = useState([]);
   const [savingFirmware, setSavingFirmware] = useState(false);
   const [editingItemId, setEditingItemId] = useState(null);
   const [showAddItemForm, setShowAddItemForm] = useState(false);
@@ -39,6 +40,13 @@ export default function useWorkOrderDetail() {
     api.get('/complexity-levels')
       .then((res) => setCorrectionLevels((res.data.data || []).filter((level) => level.is_active && /^L[0-5]$/.test(level.code))))
       .catch((err) => setError(err.response?.data?.message || 'Failed to load complexity levels'));
+  }, []);
+
+  useEffect(() => {
+    if (!hasRole('ADMIN') && !hasRole('CODER')) return;
+    api.get('/complexity-levels/firmware-catalog')
+      .then((res) => setFirmwareCatalog(Array.isArray(res.data.data) ? res.data.data : []))
+      .catch((err) => setError(err.response?.data?.message || 'Failed to load firmware catalog'));
   }, []);
 
   const load = useCallback(async () => {
@@ -369,6 +377,7 @@ export default function useWorkOrderDetail() {
     message,
     itemForm,
     firmwareForm,
+    firmwareCatalog,
     setFirmwareForm,
     savingFirmware,
     handleSaveFirmware,

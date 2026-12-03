@@ -2,9 +2,11 @@ const workOrderRepository = require('../repositories/workOrderRepository');
 const template = require('../templates/classificationReady');
 const emailService = require('./emailService');
 
-const sendClassificationComplete = async (workOrderId) => {
-  console.log('[classification email] start', { workOrderId });
+const sendClassificationComplete = async (workOrderId, queueContext = {}) => {
+  let workOrderNumber;
+  console.log('[CLASSIFICATION EMAIL] attempt started', { ...queueContext, workOrderId });
   console.log('[classification email] config', {
+    ...queueContext,
     hasClientId: Boolean(process.env.GOOGLE_CLIENT_ID),
     hasClientSecret: Boolean(process.env.GOOGLE_CLIENT_SECRET),
     hasRefreshToken: Boolean(process.env.GMAIL_REFRESH_TOKEN),
@@ -14,12 +16,12 @@ const sendClassificationComplete = async (workOrderId) => {
   });
 
   if (typeof emailService.sendMail !== 'function') {
-    console.warn('[classification email] skipped: sendMail is unavailable');
+    console.warn('[CLASSIFICATION EMAIL] skipped: send function unavailable', { ...queueContext, workOrderId });
     return false;
   }
 
   if (!emailService.isConfigured?.()) {
-    console.warn('[classification email] skipped: OAuth client is not configured');
+    console.warn('[CLASSIFICATION EMAIL] skipped: OAuth client not configured', { ...queueContext, workOrderId });
     return false;
   }
 
@@ -28,21 +30,30 @@ const sendClassificationComplete = async (workOrderId) => {
       await workOrderRepository.findClassificationEmailDataByWorkOrderId(workOrderId);
 
     if (!workOrder) {
-      console.warn('[classification email] skipped: work order not found');
+      console.warn('[CLASSIFICATION EMAIL] skipped: work order not found', { ...queueContext, workOrderId });
       return false;
     }
+    workOrderNumber = workOrder.wo_number;
 
     if (!workOrder.created_by_email) {
-      console.warn('[classification email] skipped: creator email is empty', {
+      console.warn('[CLASSIFICATION EMAIL] skipped: creator email missing', {
+        ...queueContext,
         workOrderId,
+        workOrderNumber: workOrder.wo_number,
         createdBy: workOrder.created_by,
       });
       return false;
     }
 
-    if (!(await workOrderRepository.canSendClassificationEmail(workOrderId))) {
-      console.warn('[classification email] skipped: send gate fail', {
-        workOrderId, status: workOrder.status, assignedCoderId: workOrder.assigned_coder_id, estimatedCompletionDate: workOrder.estimated_completion_date, completionEmailSentAt: workOrder.completion_email_sent_at,
+    const gate = await workOrderRepository.getClassificationEmailGate(workOrderId);
+    if (!gate.allowed) {
+      console.warn('[CLASSIFICATION EMAIL] skipped by send gate', {
+        ...queueContext,
+        workOrderId,
+        workOrderNumber: workOrder.wo_number,
+        reasons: gate.reasons,
+        gate: gate.details,
+        previousEmailSentAt: workOrder.completion_email_sent_at,
       });
       return false;
     }
@@ -66,18 +77,26 @@ const sendClassificationComplete = async (workOrderId) => {
     });
     await workOrderRepository.markCompletionEmailSent(workOrderId);
 
-    console.log('[classification email] Gmail accepted message', {
+    console.log('[CLASSIFICATION EMAIL] Gmail accepted message', {
+      ...queueContext,
       workOrderId,
+      workOrderNumber: workOrder.wo_number,
+      emailType: workOrder.completion_email_sent_at ? 'update' : 'initial',
+      estimatedCompletionDate: workOrder.estimated_completion_date,
       gmailMessageId: sent?.id || null,
     });
     return true;
   } catch (err) {
-    console.error('[classification email] failed', {
+    console.error('[CLASSIFICATION EMAIL] delivery failed', {
+      ...queueContext,
       workOrderId,
+      workOrderNumber,
       message: err.message,
       code: err.code,
       status: err.response?.status,
       errors: err.errors,
+      googleError: err.response?.data?.error || undefined,
+      googleErrorDescription: err.response?.data?.error_description || undefined,
     });
     throw err;
   }

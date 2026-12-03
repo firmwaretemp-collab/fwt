@@ -218,8 +218,8 @@ const updateWorkOrderFirmware = async (id, { firmware_name, firmware_version, us
     throw new ApiError(400, 'Firmware details cannot be changed after production starts');
   }
 
-  const name = firmware_name.trim();
-  const versionCode = firmware_version.trim();
+  const name = firmware_name.trim().toUpperCase();
+  const versionCode = firmware_version.trim().toUpperCase();
   const firmware = await complexityRepository.upsertFirmwareVersion({ name, versionCode });
   await workOrderRepository.updateFirmwareVersion(id, firmware.id);
   const updated = await workOrderRepository.findById(id);

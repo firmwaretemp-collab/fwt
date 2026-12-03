@@ -99,8 +99,8 @@ export default function ChangePassword() {
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="form-row">
-              <label style={{ opacity: 0.6 }}>Username</label>
-              <input type="text" value={user?.username || ''} disabled />
+              <label>Username</label>
+              <input type="text" value={user?.username || ''} disabled style={{opacity: 0.6, cursor: 'not-allowed'}}/>
             </div>
             <div className="flex items-center gap-3 justify-end mt-4">
               {saved && <span style={{ fontSize: 13, color: 'var(--success)' }}>Profile updated</span>}

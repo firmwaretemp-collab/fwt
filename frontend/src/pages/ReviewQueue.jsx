@@ -17,7 +17,7 @@ export default function ReviewQueue() {
   if (loading) return <div>Loading...</div>;
   if (error) return <div className="text-muted">Review queue unavailable.</div>;
   return (
-    <div>
+    <div className='panel table-scroll'>
       <h1>Custom Items Waiting For Review</h1>
       {items.length === 0 ? (
         <div className="panel text-muted">No items waiting for coder review.</div>

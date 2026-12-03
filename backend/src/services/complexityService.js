@@ -7,6 +7,8 @@ const list = async () => {
   return complexityRepository.findAll();
 };
 
+const listFirmwareCatalog = async () => complexityRepository.findActiveFirmwareCatalog();
+
 const get = async (id) => {
   const level = await complexityRepository.findById(id);
   if (!level) throw new ApiError(404, 'Complexity level not found');
@@ -97,4 +99,4 @@ const remove = async (id) => {
   return complexityRepository.remove(id);
 };
 
-module.exports = { list, get, create, update, remove };
+module.exports = { list, listFirmwareCatalog, get, create, update, remove };

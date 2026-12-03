@@ -13,9 +13,16 @@ const findAll = async ({ page = 1, limit = 50, search, action, userId, workOrder
   if (search) {
     params.push(`%${search}%`);
     const ph = `$${params.length}`;
-    conds.push(`(at.action ILIKE ${ph} OR at.entity_type ILIKE ${ph} OR at.entity_id::text ILIKE ${ph}
-      OR u.full_name ILIKE ${ph} OR wo.wo_number ILIKE ${ph} OR wo.title ILIKE ${ph}
-      OR at.details->>'wo_number' ILIKE ${ph} OR at.details->>'item_number' ILIKE ${ph})`);
+    conds.push(`(
+  REPLACE(at.action, '_', ' ') ILIKE ${ph}
+  OR REPLACE(at.entity_type, '_', ' ') ILIKE ${ph}
+  OR at.entity_id::text ILIKE ${ph}
+  OR u.full_name ILIKE ${ph}
+  OR wo.wo_number ILIKE ${ph}
+  OR wo.title ILIKE ${ph}
+  OR at.details->>'wo_number' ILIKE ${ph}
+  OR at.details->>'item_number' ILIKE ${ph}
+)`);
   }
   if (action) {
     params.push(action);

@@ -4,8 +4,8 @@ import { ChevronUp, KeyRound, Pencil, Plus, Trash2, UserCheck } from 'lucide-rea
 import useUserManagement, { RESET_PASSWORD } from './useUserManagement';
 
 const ROLE_OPTIONS = [
-  { code: 'PM', label: 'Project Manager' },
-  { code: 'CODER', label: 'Coder' },
+  { code: 'PM', label: 'Customer' },
+  { code: 'CODER', label: 'FW Engineer' },
   { code: 'ADMIN', label: 'Administrator' },
 ];
 
@@ -86,7 +86,7 @@ export default function UserManagement() {
             <div className="form-grid">
               <div className="form-row">
                 <label>Username</label>
-                <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} placeholder="e.g. user1@pm (lowercase)" disabled={!!editingId} required />
+                <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} placeholder="e.g. user1@pm (lowercase)" disabled={!!editingId} required  style={{opacity: editingId ? 0.6 : 1, cursor: editingId ?'not-allowed' : 'text' }}/>
               </div>
               <div className="form-row">
                 <label>Email</label>
@@ -101,9 +101,9 @@ export default function UserManagement() {
               <label>Roles</label>
               <div className="flex gap-8">
                 {ROLE_OPTIONS.map((role) => (
-                  <label key={role.code} className="checkbox-inline">
+                  <label key={role.label} className="checkbox-inline">
                     <input type="checkbox" checked={form.roles.includes(role.code)} onChange={() => toggleRole(role.code)} />
-                    {role.code}
+                    {role.label}
                   </label>
                 ))}
               </div>

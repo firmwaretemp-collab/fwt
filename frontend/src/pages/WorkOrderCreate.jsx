@@ -5,6 +5,7 @@ import useWorkOrderCreate from './useWorkOrderCreate';
 export default function WorkOrderCreate() {
   const {
     form,
+    fieldErrors,
     error,
     saving,
     duplicate,
@@ -27,24 +28,29 @@ export default function WorkOrderCreate() {
         <div className="panel flex-1" style={{ maxWidth: 700 }}>
           <form onSubmit={handleSubmit}>
             <div className="form-row">
-              <label>WO Number</label>
-              <input className="wo-number-input" name="wo_number" value={form.wo_number} onChange={handleChange} placeholder="2026002" required />
+              <label htmlFor="wo_number">WO Number</label>
+              <input id="wo_number" className="wo-number-input" name="wo_number" value={form.wo_number} onChange={handleChange} placeholder="2026002" aria-invalid={!!fieldErrors.wo_number} aria-describedby={fieldErrors.wo_number ? 'wo_number-error' : undefined} />
+              {fieldErrors.wo_number && <small id="wo_number-error" className="field-error" role="alert">{fieldErrors.wo_number}</small>}
             </div>
             
             <div className="form-row">
-              <label style={{ marginBottom: 4 }}>Model Code</label>
-              <input className="wo-input-text sn-input" name="model" value={form.model.toUpperCase()} onChange={handleChange} placeholder="e.g. FWX-100" required />
+              <label htmlFor="model" style={{ marginBottom: 4 }}>Model Code</label>
+              <input id="model" className="wo-input-text sn-input" name="model" value={form.model.toUpperCase()} onChange={handleChange} placeholder="e.g. FWX-100" aria-invalid={!!fieldErrors.model} aria-describedby={fieldErrors.model ? 'model-error' : undefined} />
+              {fieldErrors.model && <small id="model-error" className="field-error" role="alert">{fieldErrors.model}</small>}
             </div>
             <div className="form-row">
-              <label style={{ marginBottom: 4 }}>Serial Number(s)</label>
+              <label htmlFor="serial_numbers" style={{ marginBottom: 4 }}>Serial Number(s)</label>
               <input
+                id="serial_numbers"
                 className="wo-input-text sn-input"
                 name="serial_numbers"
                 value={(form.serial_numbers || '').toUpperCase()}
                 onChange={handleChange}
                 placeholder="e.g. SN001, SN002, SN003"
-                required
+                aria-invalid={!!fieldErrors.serial_numbers}
+                aria-describedby={fieldErrors.serial_numbers ? 'serial_numbers-error' : undefined}
               />
+              {fieldErrors.serial_numbers && <small id="serial_numbers-error" className="field-error" role="alert">{fieldErrors.serial_numbers}</small>}
               <small className="form-help" style={{color: '#6b7280', opacity: 0.7, fontWeight: 500}}>
                 Enter multiple serial numbers separated by commas.
               </small>
@@ -60,15 +66,19 @@ export default function WorkOrderCreate() {
                 onChange={handleChange}
                 placeholder={"1. Item one\n2. Item two\n3. Item three"}
                 rows={4}
+                aria-invalid={!!fieldErrors.itemsText}
+                aria-describedby={fieldErrors.itemsText ? 'itemsText-error' : undefined}
               />
+              {fieldErrors.itemsText && <small id="itemsText-error" className="field-error" role="alert">{fieldErrors.itemsText}</small>}
               <small className="form-help" style={{color: '#6b7280', opacity: 0.7, fontWeight: 500}}>
                 Enter one item per line. Use numbering (1., 2.) or plain text.
               </small>
             </div>
             <div className='form-grid' style={{marginBottom:12}}>
               <div>
-                <label>Customer</label>
-                <input className="wo-input-text" name="customer" value={form.customer} onChange={handleChange} />
+                <label htmlFor="customer">Customer</label>
+                <input id="customer" className="wo-input-text" name="customer" value={form.customer} onChange={handleChange} aria-invalid={!!fieldErrors.customer} aria-describedby={fieldErrors.customer ? 'customer-error' : undefined} />
+                {fieldErrors.customer && <small id="customer-error" className="field-error" role="alert">{fieldErrors.customer}</small>}
               </div>
 
               <div>

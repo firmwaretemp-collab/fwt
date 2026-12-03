@@ -49,7 +49,7 @@ const NAV_ITEMS = [
   // },
   {
     to: '/users',
-    label: 'Users',
+    label: 'User Management',
     roles: ['ADMIN'],
     icon: <Users size={16} strokeWidth={1.5} />,
   },
@@ -91,8 +91,7 @@ const PAGE_NAMES = {
   '/machine-models': 'Machine Models',
   '/users': 'Users',
   '/knowledge-base': 'Knowledge Base',
-  '/audit-log': 'Audit Log',
-  '/reports/quarterly': 'Quarterly Report',
+  '/audit-log': 'History Log',
   '/reports/historical': 'Historical Report',
   '/change-password': 'User Settings',
   '/classification-rules': 'Classification Rules',

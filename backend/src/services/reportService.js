@@ -21,50 +21,6 @@ const quarterEnd = (ymd) => {
   return `${y}-${String(m + 2).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 };
 
-const getQuarterlyReport = async (query = {}) => {
-  const from = (query.from || '').trim();
-  const to = (query.to || '').trim();
-  if (!from || !to) {
-    throw new ApiError(400, 'Validation failed', ['"from" and "to" dates are required']);
-  }
-  assertOptionalDate('from', from);
-  assertOptionalDate('to', to);
-  if (from > to) {
-    throw new ApiError(400, 'Validation failed', ['"from" must not be after "to"']);
-  }
-  const spanDays = Math.round((new Date(`${to}T00:00:00`) - new Date(`${from}T00:00:00`)) / 86400000);
-  if (spanDays > MAX_REPORT_SPAN_DAYS) {
-    throw new ApiError(400, 'Validation failed', ['range must not exceed 5 years']);
-  }
-
-  const rows = await reportRepository.findQuarterlyReport(from, to);
-  const quarters = rows.map((r) => {
-    const fromBound = r.quarter_start < from ? from : r.quarter_start;
-    const qEnd = quarterEnd(r.quarter_start);
-    const toBound = qEnd > to ? to : qEnd;
-    return {
-      quarter: quarterLabel(r.quarter_start),
-      from: fromBound,
-      to: toBound,
-      work_orders: r.work_orders,
-      custom_items: r.custom_items,
-      hours: {
-        queued: Number(r.hours_queued),
-        in_progress: Number(r.hours_in_progress),
-        completed: Number(r.hours_completed),
-        total: Number(r.hours_total),
-      },
-      coder_reviews: r.coder_reviews,
-    };
-  });
-
-  return {
-    range: { from, to },
-    granularity: 'quarter',
-    quarters,
-  };
-};
-
 const getHistoricalReport = async (query = {}) => {
   const year = (query.year || '').trim();
   const quarter = (query.quarter || '').trim();
@@ -118,4 +74,4 @@ const getHistoricalReport = async (query = {}) => {
   };
 };
 
-module.exports = { getQuarterlyReport, getHistoricalReport };
+module.exports = { getHistoricalReport };

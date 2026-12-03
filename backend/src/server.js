@@ -7,6 +7,7 @@ const PORT = process.env.PORT || 5000;
 const start = async () => {
   await workOrderRepository.ensureEmailUpdateQueueTable();
   require('./cronjob/workOrderEmailUpdateWorker');
+  require('./cronjob/emailImportWorker');
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Firmware Custom backend running on port ${PORT}`);

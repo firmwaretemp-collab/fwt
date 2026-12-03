@@ -20,7 +20,6 @@ import PendingReview from './pages/PendingReview';
 import KnowledgeBase from './pages/KnowledgeBase';
 import MachineModels from './pages/MachineModels';
 import AuditLog from './pages/AuditLog';
-import QuarterlyReport from './pages/QuarterlyReport';
 import HistoricalReport from './pages/HistoricalReport';
 import UserManagement from './pages/UserManagement';
 import ChangePassword from './pages/ChangePassword';
@@ -57,7 +56,6 @@ export default function App() {
         <Route element={<RoleRoute roles={['PM', 'CODER', 'ADMIN']} />}>
           <Route path="/work-orders" element={<WorkOrderList />} />
           <Route path="/pending-review" element={<PendingReview />} />
-          <Route path="/reports/quarterly" element={<QuarterlyReport />} />
           <Route path="/reports/historical" element={<HistoricalReport />} />
           <Route path="/work-orders/:id" element={<WorkOrderDetail />} />
         </Route>

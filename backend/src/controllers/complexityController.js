@@ -9,6 +9,15 @@ const list = async (req, res, next) => {
   }
 };
 
+const listFirmwareCatalog = async (req, res, next) => {
+  try {
+    const data = await complexityService.listFirmwareCatalog();
+    res.json({ success: true, message: 'Firmware catalog retrieved', data });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const getById = async (req, res, next) => {
   try {
     const data = await complexityService.get(req.params.id);
@@ -45,4 +54,4 @@ const remove = async (req, res, next) => {
   }
 };
 
-module.exports = { list, getById, create, update, remove };
+module.exports = { list, listFirmwareCatalog, getById, create, update, remove };

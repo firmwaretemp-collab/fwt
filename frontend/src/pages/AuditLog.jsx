@@ -51,21 +51,13 @@ export default function AuditLog() {
   useValueToast(error);
 
   if (loading) return <div>Loading...</div>;
-  if (error) return <div className="text-muted">Audit log unavailable.</div>;
+  if (error) return <div className="text-muted">History log unavailable.</div>;
 
   return (
     <div className="glass-page">
-      <h1>Audit Log</h1>
+      <h1>History Log</h1>
       <div className="panel mb-16">
         <div className="flex justify-between align-center mb-8" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <h3 style={{ margin: 0 }}>
-            Activity
-            {hasActiveFilters && (
-              <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-muted)', marginLeft: 8 }}>
-                {matchingCount} of {items.length} shown
-              </span>
-            )}
-          </h3>
           <div className="flex gap-8">
             {hasActiveFilters && (
               <button className="btn btn-secondary btn-sm" onClick={clearFilters}>Clear Filters</button>

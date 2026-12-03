@@ -1,4 +1,5 @@
 ﻿const pool = require('../config/db');
+const EMAIL_UPDATE_DEBOUNCE_MINUTES = 2;
 
 //work orders
 const findAll = async ({ page = 1, limit = 15, search = '', status = '', machineModelCode = '', complexity = '', classificationStatus = '', from = '', to = '' } = {}) => {
@@ -516,41 +517,85 @@ const countCoderReviewRemainingByWorkOrderId = async (workOrderId) => {
   return result.rows[0]?.cnt || 0;
 };
 
-const canSendClassificationEmail = async (workOrderId) => {
+const areAllItemsNonFirmware = async (workOrderId) => {
   const result = await pool.query(
-    `SELECT 1
-     FROM work_orders wo
-     WHERE wo.id = $1
-       AND wo.assigned_coder_id IS NOT NULL
-       AND wo.estimated_completion_date IS NOT NULL
-      AND wo.status IN ('ANALYZED', 'FINALIZED', 'PRODUCTION', 'READY_TO_CLOSE', 'COMPLETED')
-       AND NOT EXISTS (
-         SELECT 1 FROM work_order_items woi
-         LEFT JOIN classifications c ON c.work_order_item_id = woi.id
-         WHERE woi.work_order_id = wo.id
-           AND (c.id IS NULL OR c.status NOT IN ('CLASSIFIED', 'NON_FIRMWARE'))
-       )
-       AND (
-         NOT EXISTS (
-           SELECT 1 FROM work_order_items woi
-           JOIN classifications c ON c.work_order_item_id = woi.id
-           WHERE woi.work_order_id = wo.id AND c.fw_related = TRUE
-         )
-         OR EXISTS (
-           SELECT 1 FROM complexity_level_firmware_names fw
-           WHERE fw.id = wo.firmware_version_id
-             AND trim(fw.name) <> '' AND trim(fw.version_code) <> ''
-         )
-       )
-       AND NOT EXISTS (
-         SELECT 1 FROM work_order_items woi
-         JOIN classifications c ON c.work_order_item_id = woi.id
-         WHERE woi.work_order_id = wo.id AND c.status = 'CODER_REVIEW'
-       )`,
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (
+              WHERE c.id IS NULL
+                 OR c.status NOT IN ('CLASSIFIED', 'NON_FIRMWARE')
+                 OR c.fw_related IS DISTINCT FROM FALSE
+            )::int AS not_ready
+     FROM work_order_items woi
+     LEFT JOIN classifications c ON c.work_order_item_id = woi.id
+     WHERE woi.work_order_id = $1`,
     [workOrderId]
   );
-  return result.rowCount > 0;
+  return result.rows[0].total > 0 && result.rows[0].not_ready === 0;
 };
+
+const getClassificationEmailGate = async (workOrderId) => {
+  const result = await pool.query(
+    `SELECT wo.status, wo.assigned_coder_id,
+            wo.estimated_completion_date::text AS estimated_completion_date,
+            COUNT(woi.id)::int AS item_count,
+            COUNT(*) FILTER (
+              WHERE woi.id IS NOT NULL AND (
+                c.id IS NULL OR c.status NOT IN ('CLASSIFIED', 'NON_FIRMWARE')
+              )
+            )::int AS unclassified_count,
+            COUNT(*) FILTER (WHERE c.status = 'CODER_REVIEW')::int AS review_count,
+            COUNT(*) FILTER (WHERE c.fw_related IS TRUE)::int AS firmware_count,
+            COUNT(*) FILTER (WHERE c.fw_related IS DISTINCT FROM FALSE)::int AS firmware_or_unknown_count,
+            fw.name AS firmware_name,
+            fw.version_code AS firmware_version
+     FROM work_orders wo
+     LEFT JOIN work_order_items woi ON woi.work_order_id = wo.id
+     LEFT JOIN classifications c ON c.work_order_item_id = woi.id
+     LEFT JOIN complexity_level_firmware_names fw ON fw.id = wo.firmware_version_id
+     WHERE wo.id = $1
+     GROUP BY wo.id, fw.id`,
+    [workOrderId]
+  );
+  const row = result.rows[0];
+  if (!row) return { allowed: false, reasons: ['work_order_not_found'] };
+
+  const reasons = [];
+  if (!['ANALYZED', 'FINALIZED', 'PRODUCTION', 'READY_TO_CLOSE', 'COMPLETED'].includes(row.status)) {
+    reasons.push('unsupported_status');
+  }
+  if (row.item_count === 0) reasons.push('no_items');
+  if (row.unclassified_count > 0) reasons.push('items_not_finally_classified');
+  if (row.review_count > 0) reasons.push('items_waiting_coder_review');
+  if (row.firmware_or_unknown_count > 0) {
+    if (row.assigned_coder_id == null) reasons.push('firmware_items_need_assigned_coder');
+    if (!row.estimated_completion_date) reasons.push('firmware_items_need_estimated_completion_date');
+  }
+  if (row.firmware_count > 0) {
+    if (!row.firmware_name?.trim() || !row.firmware_version?.trim()) {
+      reasons.push('firmware_name_or_version_missing');
+    }
+  }
+
+  return {
+    allowed: reasons.length === 0,
+    reasons,
+    details: {
+      status: row.status,
+      assignedCoderId: row.assigned_coder_id,
+      estimatedCompletionDate: row.estimated_completion_date,
+      itemCount: row.item_count,
+      unclassifiedCount: row.unclassified_count,
+      reviewCount: row.review_count,
+      firmwareCount: row.firmware_count,
+      firmwareOrUnknownCount: row.firmware_or_unknown_count,
+      hasFirmwareName: Boolean(row.firmware_name?.trim()),
+      hasFirmwareVersion: Boolean(row.firmware_version?.trim()),
+    },
+  };
+};
+
+const canSendClassificationEmail = async (workOrderId) =>
+  (await getClassificationEmailGate(workOrderId)).allowed;
 
 const findClassificationEmailDataByWorkOrderId = async (workOrderId) => {
   const wo = await pool.query(
@@ -610,15 +655,24 @@ const ensureEmailUpdateQueueTable = async () => {
 };
 
 const enqueueEmailUpdate = async (workOrderId) => {
-  await pool.query(
+  const result = await pool.query(
     `INSERT INTO work_order_email_update_queue (work_order_id, generation, sent_generation, due_at)
-     VALUES ($1, 1, 0, NOW() + INTERVAL '5 minutes')
+     VALUES ($1, 1, 0, NOW() + ($2 * INTERVAL '1 minute'))
      ON CONFLICT (work_order_id)
      DO UPDATE SET generation = work_order_email_update_queue.generation + 1,
-                   due_at = NOW() + INTERVAL '5 minutes',
-                   attempts = 0, last_error = NULL, updated_at = NOW()`,
-    [workOrderId]
+                   due_at = NOW() + ($2 * INTERVAL '1 minute'),
+                   attempts = 0, last_error = NULL, updated_at = NOW()
+     RETURNING generation, sent_generation, due_at`,
+    [workOrderId, EMAIL_UPDATE_DEBOUNCE_MINUTES]
   );
+  const scheduled = result.rows[0];
+  console.log('[WO EMAIL QUEUE] job enqueued/rescheduled', {
+    workOrderId,
+    generation: scheduled.generation,
+    sentGeneration: scheduled.sent_generation,
+    dueAt: scheduled.due_at,
+    debounceMinutes: EMAIL_UPDATE_DEBOUNCE_MINUTES,
+  });
 };
 
 const claimDueEmailUpdates = async (limit = 20) => {
@@ -639,7 +693,7 @@ const claimDueEmailUpdates = async (limit = 20) => {
             updated_at = NOW()
        FROM due
       WHERE q.work_order_id = due.work_order_id
-      RETURNING q.work_order_id, q.generation, q.attempts`,
+      RETURNING q.work_order_id, q.generation, q.attempts, q.due_at`,
     [limit]
   );
   return result.rows;
@@ -656,7 +710,7 @@ const markEmailUpdateSent = async (workOrderId, generation) => {
   );
 };
 
-const deferEmailUpdate = async (workOrderId, delayMinutes = 5, reason = null) => {
+const deferEmailUpdate = async (workOrderId, delayMinutes = 2, reason = null) => {
   await pool.query(
     `UPDATE work_order_email_update_queue
         SET due_at = NOW() + ($2 * INTERVAL '1 minute'),
@@ -686,6 +740,30 @@ const markCompletionEmailSent = async (workOrderId) => {
   );
 };
 
+const clearNoFWItems = async (workOrderId) => {
+  const result = await pool.query(
+    `UPDATE work_orders wo
+        SET firmware_version_id = NULL,
+            updated_at = NOW()
+      WHERE wo.id = $1
+        AND NOT EXISTS (
+          SELECT 1
+          FROM work_order_items woi
+          LEFT JOIN classifications c ON c.work_order_item_id = woi.id
+          WHERE woi.work_order_id = wo.id
+            AND (
+              c.id IS NULL
+              OR c.status NOT IN ('CLASSIFIED', 'NON_FIRMWARE')
+              OR c.fw_related IS DISTINCT FROM FALSE
+            )
+        )
+      RETURNING wo.id`,
+    [workOrderId]
+  );
+
+  return result.rowCount > 0;
+};
+
 module.exports = {
   findAll,
   findById,
@@ -706,6 +784,8 @@ module.exports = {
   findItemNumbersByWorkOrderId,
   countCoderReviewRemainingByWorkOrderId,
   canSendClassificationEmail,
+  getClassificationEmailGate,
+    areAllItemsNonFirmware,
   findClassificationEmailDataByWorkOrderId,
   updateFirmwareVersion,
   ensureEmailUpdateQueueTable,
@@ -715,4 +795,5 @@ module.exports = {
   deferEmailUpdate,
   retryEmailUpdate,
   markCompletionEmailSent,
+  clearNoFWItems,
 };

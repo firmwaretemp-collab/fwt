@@ -19,7 +19,7 @@ export default function WorkOrderDetail() {
     correctionLevels, correctionForm, correctingItemId, correctionConfirmOpen, correctionConfirmMessage,
     beginCorrection, cancelCorrection, updateCorrectionForm, saveCorrection, confirmCorrection,
     handleItemChange, handleEditItem, handleUpdateItem, cancelEdit,
-    firmwareForm, setFirmwareForm, savingFirmware, handleSaveFirmware: saveFirmware,
+    firmwareForm, firmwareCatalog, setFirmwareForm, savingFirmware, handleSaveFirmware: saveFirmware,
     showAddItemForm, openAddItem, handleAddItem, handleDeleteItem, handleAnalyze, handleFinalize,
     finalizeConfirm, startConfirm, completeConfirm,
     openFinalizeConfirm, closeFinalizeConfirm, openStartConfirm, closeStartConfirm,
@@ -78,6 +78,14 @@ export default function WorkOrderDetail() {
   const canEditFirmware = (hasRole('ADMIN') || (isCoder && isAssignedToMe))
     && !['PRODUCTION', 'READY_TO_CLOSE', 'COMPLETED'].includes(wo.status);
   const hasFirmwareItems = items.some((item) => item.fw_related === true);
+  const firmwareNames = [...new Set(firmwareCatalog.map((entry) => entry.name))];
+  if (firmwareForm.firmware_name && !firmwareNames.some((name) => name.toLowerCase() === firmwareForm.firmware_name.toLowerCase())) {
+    firmwareNames.push(firmwareForm.firmware_name);
+  }
+  const firmwareVersions = [...new Set(firmwareCatalog.map((entry) => entry.version_code))];
+  if (firmwareForm.firmware_version && !firmwareVersions.some((version) => version.toLowerCase() === firmwareForm.firmware_version.toLowerCase())) {
+    firmwareVersions.push(firmwareForm.firmware_version);
+  }
   const canStartProduction = Boolean(
     isCoder && assignedCoderId != null && user && Number(assignedCoderId) === Number(user.id)
   );
@@ -153,24 +161,34 @@ export default function WorkOrderDetail() {
                 <input
                   id="work-order-firmware-name"
                   className="wo-input-text"
+                  list="work-order-firmware-name-options"
                   maxLength={200}
                   value={firmwareForm.firmware_name}
-                  onChange={(event) => setFirmwareForm((current) => ({ ...current, firmware_name: event.target.value }))}
+                  onChange={(event) => setFirmwareForm((current) => ({ ...current, firmware_name: event.target.value.toUpperCase() }))}
                   disabled={savingFirmware}
                   required
+                  placeholder="Select an existing name or enter a new one"
                 />
+                <datalist id="work-order-firmware-name-options">
+                  {firmwareNames.map((name) => <option key={name} value={name} />)}
+                </datalist>
               </div>
               <div className="form-row">
                 <label htmlFor="work-order-firmware-version">Firmware Version</label>
                 <input
                   id="work-order-firmware-version"
                   className="wo-input-text"
+                  list="work-order-firmware-version-options"
                   maxLength={100}
                   value={firmwareForm.firmware_version}
-                  onChange={(event) => setFirmwareForm((current) => ({ ...current, firmware_version: event.target.value }))}
+                  onChange={(event) => setFirmwareForm((current) => ({ ...current, firmware_version: event.target.value.toUpperCase() }))}
                   disabled={savingFirmware}
                   required
+                  placeholder="Select an existing version or enter a new one"
                 />
+                <datalist id="work-order-firmware-version-options">
+                  {firmwareVersions.map((version) => <option key={version} value={version} />)}
+                </datalist>
               </div>
             </div>
             <button

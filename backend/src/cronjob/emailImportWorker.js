@@ -4,7 +4,7 @@ const { importFromGmail } = require('../services/emailImportService');
 
 let running = false;
 
-cron.schedule('*/10 * * * *', async () => {
+cron.schedule('*/5 * * * *', async () => {
   console.log(`[EMAIL CRON] run at ${new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'})}`)
   if (running) {
     console.warn('[Gmail import] Skip: previous run is still in progress');
@@ -46,6 +46,6 @@ const runImport = async () => {
 };
 
 runImport();
-cron.schedule('*/10 * * * *', runImport);
+cron.schedule('*/5 * * * *', runImport);
 
 console.log('Cronjob runnging, waiting...');

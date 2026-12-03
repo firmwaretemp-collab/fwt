@@ -40,6 +40,19 @@ const findByCode = async (code) => {
   return result.rows[0] || null;
 };
 
+const findActiveFirmwareCatalog = async () => {
+  const result = await pool.query(
+    `SELECT name, version_code
+     FROM complexity_level_firmware_names
+     WHERE is_active = TRUE
+       AND trim(name) <> ''
+       AND trim(version_code) <> ''
+     GROUP BY name, version_code
+     ORDER BY lower(name), lower(version_code)`
+  );
+  return result.rows;
+};
+
 const create = async ({ code, name, requirement_review_h, code_development_h, peer_review_fixing_h, bench_testing_h, unit_testing_h }) => {
   const result = await pool.query(
     `INSERT INTO complexity_levels
@@ -77,7 +90,7 @@ const update = async (id, { code, name, requirement_review_h, code_development_h
 
 const remove = async (id) => {
   const result = await pool.query(
-    `UPDATE complexity_levels SET is_active = FALSE, updated_at = NOW() WHERE id = $1 RETURNING id`,
+    `DELETE FROM complexity_levels WHERE id = $1 RETURNING id`,
     [id]
   );
   return result.rows[0] || null;
@@ -95,4 +108,4 @@ const upsertFirmwareVersion = async ({ complexityLevelId = null, name, versionCo
   return result.rows[0];
 };
 
-module.exports = { findAll, findById, findByCode, create, update, remove, upsertFirmwareVersion };
+module.exports = { findAll, findById, findByCode, findActiveFirmwareCatalog, create, update, remove, upsertFirmwareVersion };

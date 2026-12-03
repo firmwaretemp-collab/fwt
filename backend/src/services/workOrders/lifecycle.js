@@ -331,6 +331,7 @@ const analyzeWorkOrder = async (work_order_id, { user_id, roles, ip_address }) =
   }
 
   await workOrderRepository.update(work_order_id, { status: 'ANALYZED' });
+  await workOrderRepository.clearNoFWItems(work_order_id);
   await dateService.recalculateEta(work_order_id);
 
   await auditService.log({

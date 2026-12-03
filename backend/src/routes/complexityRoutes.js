@@ -8,6 +8,7 @@ const router = express.Router();
 router.use(authenticate);
 
 router.get('/', complexityController.list);
+router.get('/firmware-catalog', complexityController.listFirmwareCatalog);
 router.post('/', authorize('ADMIN'), complexityController.create);
 router.get('/:id', requireIntegerParams('id'), complexityController.getById);
 router.put('/:id', authorize('ADMIN'), requireIntegerParams('id'), complexityController.update);

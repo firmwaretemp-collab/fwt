@@ -21,6 +21,7 @@ const capitalizeWords = (value = '') =>
 export default function useWorkOrderCreate() {
   const navigate = useNavigate();
   const [form, setForm] = useState(emptyForm);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [duplicate, setDuplicate] = useState(null);
@@ -31,6 +32,7 @@ export default function useWorkOrderCreate() {
       ? event.target.value.toUpperCase()
       : event.target.value;
     setForm({ ...form, [event.target.name]: value });
+    setFieldErrors((current) => ({ ...current, [event.target.name]: '' }));
   };
 
   const buildBody = () => {
@@ -122,6 +124,18 @@ export default function useWorkOrderCreate() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
+    const errors = {};
+    if (!form.wo_number.trim()) errors.wo_number = 'WO Number is required.';
+    if (!form.model.trim()) errors.model = 'Model Code is required.';
+    if (!form.serial_numbers.split(',').some((serial) => serial.trim())) {
+      errors.serial_numbers = 'Enter at least one serial number.';
+    }
+    if (!form.customer.trim()) errors.customer = 'Customer is required.';
+    if (!form.itemsText.trim()) errors.itemsText = 'Enter at least one customization item.';
+
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
     await submitCreate();
   };
 
@@ -144,6 +158,7 @@ export default function useWorkOrderCreate() {
 
     return {
     form,
+    fieldErrors,
     error,
     saving,
     duplicate,
