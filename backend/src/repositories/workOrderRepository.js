@@ -1,5 +1,10 @@
 ﻿const pool = require('../config/db');
 const EMAIL_UPDATE_DEBOUNCE_MINUTES = 2;
+const EMAIL_SEND_WINDOW_SECONDS = 60;
+const EMAIL_SEND_MAX_PER_WINDOW = 5;
+const EMAIL_IMPORT_COOLDOWN_MINUTES = 5;
+const EMAIL_SEND_LIMITER_LOCK = 84192001;
+const EMAIL_IMPORT_LOCK = 84192002;
 
 //work orders
 const findAll = async ({ page = 1, limit = 15, search = '', status = '', machineModelCode = '', complexity = '', classificationStatus = '', from = '', to = '' } = {}) => {
@@ -651,7 +656,119 @@ const ensureEmailUpdateQueueTable = async () => {
     CREATE INDEX IF NOT EXISTS idx_wo_email_update_due
       ON work_order_email_update_queue (due_at)
       WHERE generation > sent_generation;
+    CREATE TABLE IF NOT EXISTS email_send_rate_events (
+      id BIGSERIAL PRIMARY KEY,
+      attempted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_email_send_rate_events_attempted_at
+      ON email_send_rate_events (attempted_at);
+    CREATE TABLE IF NOT EXISTS email_import_control (
+      id SMALLINT PRIMARY KEY CHECK (id = 1),
+      last_started_at TIMESTAMPTZ
+    );
+    INSERT INTO email_import_control (id, last_started_at)
+    VALUES (1, NULL)
+    ON CONFLICT (id) DO NOTHING;
   `);
+};
+
+const tryAcquireEmailSendSlot = async () => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1)', [EMAIL_SEND_LIMITER_LOCK]);
+    await client.query(
+      `DELETE FROM email_send_rate_events
+       WHERE attempted_at <= NOW() - ($1 * INTERVAL '1 second')`,
+      [EMAIL_SEND_WINDOW_SECONDS]
+    );
+    const usage = await client.query(
+      `SELECT COUNT(*)::int AS count, MIN(attempted_at) AS oldest
+       FROM email_send_rate_events
+       WHERE attempted_at > NOW() - ($1 * INTERVAL '1 second')`,
+      [EMAIL_SEND_WINDOW_SECONDS]
+    );
+    const { count, oldest } = usage.rows[0];
+    if (count >= EMAIL_SEND_MAX_PER_WINDOW) {
+      await client.query('COMMIT');
+      return {
+        allowed: false,
+        retryAt: new Date(new Date(oldest).getTime() + EMAIL_SEND_WINDOW_SECONDS * 1000),
+        limit: EMAIL_SEND_MAX_PER_WINDOW,
+        windowSeconds: EMAIL_SEND_WINDOW_SECONDS,
+      };
+    }
+    const inserted = await client.query(
+      `INSERT INTO email_send_rate_events (attempted_at) VALUES (NOW()) RETURNING attempted_at`
+    );
+    await client.query('COMMIT');
+    return {
+      allowed: true,
+      slotAt: inserted.rows[0].attempted_at,
+      limit: EMAIL_SEND_MAX_PER_WINDOW,
+      windowSeconds: EMAIL_SEND_WINDOW_SECONDS,
+    };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+const acquireGmailImportLease = async () => {
+  const client = await pool.connect();
+  try {
+    const lock = await client.query('SELECT pg_try_advisory_lock($1) AS acquired', [EMAIL_IMPORT_LOCK]);
+    if (!lock.rows[0].acquired) {
+      client.release();
+      return { acquired: false, reason: 'already_running' };
+    }
+
+    const control = await client.query(
+      `SELECT last_started_at,
+              (last_started_at IS NOT NULL AND last_started_at > NOW() - ($1 * INTERVAL '1 minute')) AS cooling_down,
+              GREATEST(0, CEIL(EXTRACT(EPOCH FROM (last_started_at + ($1 * INTERVAL '1 minute') - NOW())))::int) AS retry_after_seconds
+       FROM email_import_control
+       WHERE id = 1`,
+      [EMAIL_IMPORT_COOLDOWN_MINUTES]
+    );
+    if (control.rows[0]?.cooling_down) {
+      const { last_started_at, retry_after_seconds } = control.rows[0];
+      await client.query('SELECT pg_advisory_unlock($1)', [EMAIL_IMPORT_LOCK]);
+      client.release();
+      return {
+        acquired: false,
+        reason: 'cooldown',
+        retryAfterSeconds: retry_after_seconds,
+        lastStartedAt: last_started_at,
+      };
+    }
+
+    const started = await client.query(
+      `UPDATE email_import_control SET last_started_at = NOW()
+       WHERE id = 1 RETURNING last_started_at`
+    );
+    return {
+      acquired: true,
+      client,
+      startedAt: started.rows[0].last_started_at,
+      cooldownMinutes: EMAIL_IMPORT_COOLDOWN_MINUTES,
+    };
+  } catch (error) {
+    await client.query('SELECT pg_advisory_unlock($1)', [EMAIL_IMPORT_LOCK]).catch(() => {});
+    client.release();
+    throw error;
+  }
+};
+
+const releaseGmailImportLease = async (client) => {
+  if (!client) return;
+  try {
+    await client.query('SELECT pg_advisory_unlock($1)', [EMAIL_IMPORT_LOCK]);
+  } finally {
+    client.release();
+  }
 };
 
 const enqueueEmailUpdate = async (workOrderId) => {
@@ -720,6 +837,16 @@ const deferEmailUpdate = async (workOrderId, delayMinutes = 2, reason = null) =>
   );
 };
 
+const deferEmailUpdateUntil = async (workOrderId, retryAt, reason = null) => {
+  await pool.query(
+    `UPDATE work_order_email_update_queue
+        SET due_at = $2::timestamptz,
+            locked_until = NULL, last_error = $3, updated_at = NOW()
+      WHERE work_order_id = $1`,
+    [workOrderId, retryAt, String(reason || 'Email send rate limit reached').slice(0, 2000)]
+  );
+};
+
 const retryEmailUpdate = async (workOrderId, attempts, reason) => {
   const delaySeconds = Math.min(3600, 30 * (2 ** Math.min(Math.max(attempts - 1, 0), 7)));
   await pool.query(
@@ -738,6 +865,15 @@ const markCompletionEmailSent = async (workOrderId) => {
       WHERE id = $1`,
     [workOrderId]
   );
+};
+
+const getNextEmailUpdateAt = async () => {
+  const result = await pool.query(
+    `SELECT MIN(GREATEST(due_at, COALESCE(locked_until, NOW()))) AS next_at
+     FROM work_order_email_update_queue
+     WHERE generation > sent_generation`
+  );
+  return result.rows[0]?.next_at || null;
 };
 
 const clearNoFWItems = async (workOrderId) => {
@@ -789,11 +925,16 @@ module.exports = {
   findClassificationEmailDataByWorkOrderId,
   updateFirmwareVersion,
   ensureEmailUpdateQueueTable,
+  tryAcquireEmailSendSlot,
+  acquireGmailImportLease,
+  releaseGmailImportLease,
   enqueueEmailUpdate,
   claimDueEmailUpdates,
   markEmailUpdateSent,
   deferEmailUpdate,
+  deferEmailUpdateUntil,
   retryEmailUpdate,
   markCompletionEmailSent,
+  getNextEmailUpdateAt,
   clearNoFWItems,
 };

@@ -4,6 +4,7 @@ const emailService = require('./emailService');
 const uploadService = require('./workOrderUploadService');
 const workOrderService = require('./workOrderService');
 const userRepository = require('../repositories/userRepository');
+const workOrderRepository = require('../repositories/workOrderRepository');
 
 const DEFAULT_QUERY = 'has:attachment {filename:pdf filename:docx} newer_than:1d';
 const WO_FILENAME = /^WO(\d+).*\.((pdf)|(docx))$/i;
@@ -46,7 +47,7 @@ const rejectionReason = (attachment, fields, filenameMatch) => {
   return null;
 };
 
-const importFromGmail = async ({
+const runImportFromGmail = async ({
   q = DEFAULT_QUERY, max = 10, user, ip_address,
 } = {}) => {
   const messages = await emailService.listEmails({ q, maxResults: max });
@@ -217,6 +218,45 @@ const importFromGmail = async ({
     failed_count: result.failed.length,
     ...result,
   };
+};
+
+const importFromGmail = async (options = {}) => {
+  const source = options.source || 'manual';
+  const lease = await workOrderRepository.acquireGmailImportLease();
+  if (!lease.acquired) {
+    console.warn('[GMAIL IMPORT] run not started', {
+      source,
+      pid: process.pid,
+      reason: lease.reason,
+      retryAfterSeconds: lease.retryAfterSeconds || null,
+      lastStartedAt: lease.lastStartedAt || null,
+    });
+    return {
+      limited: true,
+      reason: lease.reason,
+      retry_after_seconds: lease.retryAfterSeconds || null,
+      last_started_at: lease.lastStartedAt || null,
+    };
+  }
+
+  const max = Math.min(Math.max(Number(options.max) || 20, 1), 20);
+  console.log('[GMAIL IMPORT] run started', {
+    source,
+    pid: process.pid,
+    startedAt: lease.startedAt,
+    cooldownMinutes: lease.cooldownMinutes,
+    maxMessages: max,
+  });
+  try {
+    return await runImportFromGmail({ ...options, max });
+  } finally {
+    await workOrderRepository.releaseGmailImportLease(lease.client);
+    console.log('[GMAIL IMPORT] global lease released', {
+      source,
+      pid: process.pid,
+      startedAt: lease.startedAt,
+    });
+  }
 };
 
 module.exports = { importFromGmail };

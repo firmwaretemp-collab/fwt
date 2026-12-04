@@ -2,7 +2,7 @@ const workOrderRepository = require('../repositories/workOrderRepository');
 const template = require('../templates/classificationReady');
 const emailService = require('./emailService');
 
-const sendClassificationComplete = async (workOrderId, queueContext = {}) => {
+const sendClassificationComplete = async (workOrderId, queueContext = {}, { beforeSend } = {}) => {
   let workOrderNumber;
   console.log('[CLASSIFICATION EMAIL] attempt started', { ...queueContext, workOrderId });
   console.log('[classification email] config', {
@@ -68,6 +68,8 @@ const sendClassificationComplete = async (workOrderId, queueContext = {}) => {
       items,
       is_update: Boolean(workOrder.completion_email_sent_at),
     };
+
+    if (beforeSend) await beforeSend();
 
     const sent = await emailService.sendMail({
       to: workOrder.created_by_email,

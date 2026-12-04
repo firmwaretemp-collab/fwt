@@ -30,7 +30,20 @@ const importEmails = async (req, res, next) => {
       max: req.body?.max || 20,
       user: req.user,
       ip_address: req.ip,
+      source: 'manual',
     });
+
+    if (data.limited) {
+      if (data.retry_after_seconds) res.set('Retry-After', String(data.retry_after_seconds));
+      return res.status(429).json({
+        success: false,
+        message: data.reason === 'already_running'
+          ? 'A Gmail import is already running; try again shortly'
+          : 'Gmail import is cooling down; try again later',
+        data,
+        errors: [],
+      });
+    }
 
     res.json({
       success: true,

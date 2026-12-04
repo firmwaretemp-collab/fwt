@@ -87,6 +87,41 @@ const findWorkload = async () => {
   return result.rows[0];
 };
 
+const findEngineerWorkload = async () => {
+  const result = await pool.query(`
+    WITH coders AS (
+      SELECT u.id, u.full_name
+      FROM users u
+      JOIN user_roles ur ON ur.user_id = u.id
+      JOIN roles r ON r.id = ur.role_id
+      WHERE r.code = 'CODER' AND u.is_active
+    ),
+    active_wo AS (
+      SELECT wo.id, wo.wo_number, wo.title, wo.customer, wo.status,
+             wo.assigned_coder_id,
+             COALESCE(wo.assigned_at, wo.created_at) AS started_at,
+             COUNT(woi.id)::int AS item_count,
+             COUNT(*) FILTER (WHERE c.status = 'CODER_REVIEW')::int AS open_count,
+             COALESCE(MAX(ie.total_hours), 0)::numeric AS total_hours
+      FROM work_orders wo
+      LEFT JOIN work_order_items woi ON woi.work_order_id = wo.id
+      LEFT JOIN classifications c ON c.work_order_item_id = woi.id
+      LEFT JOIN item_estimations ie ON ie.work_order_item_id = woi.id
+      WHERE wo.assigned_coder_id IS NOT NULL
+        AND wo.status IN ('ANALYZED', 'FINALIZED', 'PRODUCTION')
+      GROUP BY wo.id
+    )
+    SELECT c.id AS coder_id, c.full_name,
+           w.id AS wo_id, w.wo_number, w.title, w.customer, w.status,
+           w.started_at, NOW() AS ended_at,
+           w.total_hours, w.item_count, w.open_count
+    FROM coders c
+    LEFT JOIN active_wo w ON w.assigned_coder_id = c.id
+    ORDER BY c.full_name, w.started_at
+  `);
+  return result.rows;
+};
+
 const findActivityTrend = async (from, to, granularity) => {
   const result = await pool.query(`
     WITH bounds AS (
@@ -162,5 +197,6 @@ module.exports = {
   findClassificationOverview,
   findConfigurationCounts,
   findWorkload,
+  findEngineerWorkload,
   findActivityTrend,
 };

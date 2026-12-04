@@ -12,7 +12,7 @@ class ApiError extends Error {
 const notFound = (req, res, next) => {
   res.status(404).json({
     success: false,
-    message: `Route not found: ${req.method} ${req.originalUrl}`,
+    message: `Route not found`,
     errors: [],
   });
 };

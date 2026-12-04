@@ -36,7 +36,24 @@ const processDueUpdates = async ({ limit = 20 } = {}) => {
         dueAt: job.due_at,
       };
       try {
-        const sent = await classificationEmailService.sendClassificationComplete(job.work_order_id, context);
+        const sent = await classificationEmailService.sendClassificationComplete(job.work_order_id, context, {
+          beforeSend: async () => {
+            const slot = await workOrderRepository.tryAcquireEmailSendSlot();
+            if (!slot.allowed) {
+              const error = new Error('Global Gmail send limit reached');
+              error.code = 'EMAIL_SEND_RATE_LIMITED';
+              error.retryAt = slot.retryAt;
+              error.limit = slot.limit;
+              error.windowSeconds = slot.windowSeconds;
+              throw error;
+            }
+            console.log('[WO EMAIL QUEUE] global send slot acquired', {
+              ...context,
+              slotAt: slot.slotAt,
+              limit: `${slot.limit}/${slot.windowSeconds}s`,
+            });
+          },
+        });
         if (sent) {
           await workOrderRepository.markEmailUpdateSent(job.work_order_id, job.generation);
           console.log('[WO EMAIL QUEUE] job completed: email accepted', context);
@@ -53,20 +70,44 @@ const processDueUpdates = async ({ limit = 20 } = {}) => {
           });
         }
       } catch (error) {
-        await workOrderRepository.retryEmailUpdate(job.work_order_id, job.attempts, error.message);
-        const retryInSeconds = Math.min(3600, 30 * (2 ** Math.min(Math.max(job.attempts - 1, 0), 7)));
-        console.error('[WO EMAIL QUEUE] job failed: retry scheduled', {
-          ...context,
-          error: error.message,
-          retryInSeconds,
-        });
+        if (error.code === 'EMAIL_SEND_RATE_LIMITED' && error.retryAt) {
+          await workOrderRepository.deferEmailUpdateUntil(
+            job.work_order_id,
+            error.retryAt,
+            error.message
+          );
+          console.warn('[WO EMAIL QUEUE] job deferred by global send limit', {
+            ...context,
+            retryAt: error.retryAt,
+            limit: `${error.limit}/${error.windowSeconds}s`,
+          });
+        } else {
+          await workOrderRepository.retryEmailUpdate(job.work_order_id, job.attempts, error.message);
+          const retryInSeconds = Math.min(3600, 30 * (2 ** Math.min(Math.max(job.attempts - 1, 0), 7)));
+          console.error('[WO EMAIL QUEUE] job failed: retry scheduled', {
+            ...context,
+            error: error.message,
+            retryInSeconds,
+          });
+        }
       }
       processed += 1;
     }
-    return { skipped: false, claimed: jobs.length, processed, runId };
+        // ...loop for (const job of jobs) selesai
+
+    const nextAvailableAt = await workOrderRepository.getNextEmailUpdateAt();
+    return {
+      skipped: false,
+      claimed: jobs.length,
+      processed,
+      runId,
+      nextAvailableAt,
+    };
+    // return { skipped: false, claimed: jobs.length, processed, runId };
   } finally {
     running = false;
   }
 };
+
 
 module.exports = { processDueUpdates };

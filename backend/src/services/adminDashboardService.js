@@ -11,7 +11,7 @@ function pickGranularity(from, to) {
 
 const getAdminDashboard = async ({ from, to } = {}) => {
   const granularity = pickGranularity(from, to);
-  const [kpis, health, roleRows, inactive, classification, config, trend, workload] = await Promise.all([
+  const [kpis, health, roleRows, inactive, classification, config, trend, workload, engineerWorkload] = await Promise.all([
     adminDashboardRepository.findKpis(),
     adminDashboardRepository.findHealth(),
     adminDashboardRepository.findUserRoleOverview(),
@@ -20,6 +20,7 @@ const getAdminDashboard = async ({ from, to } = {}) => {
     adminDashboardRepository.findConfigurationCounts(),
     adminDashboardRepository.findActivityTrend(from, to, granularity),
     adminDashboardRepository.findWorkload(),
+    adminDashboardRepository.findEngineerWorkload(),
   ]);
 
   const totalUsers = Number(kpis.total_users) || 0;
@@ -69,6 +70,20 @@ const getAdminDashboard = async ({ from, to } = {}) => {
         + (Number(workload.in_progress_hours) || 0)
         + (Number(workload.completed_hours) || 0),
     },
+    engineer_workload: engineerWorkload.map((r) => ({
+      coder_id: r.coder_id,
+      engineer: r.full_name,
+      wo_id: r.wo_id,
+      wo_number: r.wo_number,
+      title: r.title,
+      customer: r.customer,
+      status: r.status,
+      started_at: r.started_at,
+      ended_at: r.ended_at,
+      total_hours: Number(r.total_hours) || 0,
+      item_count: Number(r.item_count) || 0,
+      open_count: Number(r.open_count) || 0,
+    })),
     trend: {
       from,
       to,

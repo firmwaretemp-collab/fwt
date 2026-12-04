@@ -1,51 +1,61 @@
-require ('dotenv').config();
+require('dotenv').config();
 const cron = require('node-cron');
-const { importFromGmail } = require('../services/emailImportService'); 
+const { importFromGmail } = require('../services/emailImportService');
 
 let running = false;
 
-cron.schedule('*/5 * * * *', async () => {
-  console.log(`[EMAIL CRON] run at ${new Date().toLocaleString('id-ID', {timeZone: 'Asia/Jakarta'})}`)
+const runImport = async (source = 'cron') => {
   if (running) {
-    console.warn('[Gmail import] Skip: previous run is still in progress');
+    console.warn('[GMAIL IMPORT] local run skipped: previous run still active', {
+      source,
+      pid: process.pid,
+    });
     return;
   }
 
   running = true;
+  const startedAt = new Date().toISOString();
   try {
-    const result = await importFromGmail({ max: 20 });
-    console.log('[Gmail import] Finished', {
+    const result = await importFromGmail({ max: 20, source });
+    if (result.limited) {
+      console.log('[GMAIL IMPORT] run skipped by global limiter', {
+        source,
+        pid: process.pid,
+        reason: result.reason,
+        retryAfterSeconds: result.retry_after_seconds,
+        lastStartedAt: result.last_started_at,
+      });
+      return;
+    }
+
+    console.log('[GMAIL IMPORT] run completed', {
+      source,
+      pid: process.pid,
+      startedAt,
       scanned: result.scanned,
       imported: result.imported_count,
       skipped: result.skipped_count,
       failed: result.failed_count,
     });
-  } catch (err) {
-    console.error('[Gmail import] Failed:', err.message);
-  } finally {
-    running = false;
-  }
-});
-
-const runImport = async () => {
-  if (running) {
-    console.warn('[Gmail import] Skip: previous run is still in progress');
-    return;
-  }
-
-  running = true;
-  try {
-    console.log('[Gmail import] Checking Gmail...');
-    const result = await importFromGmail({ max: 20 });
-    console.log('[Gmail import] Finished', result);
-  } catch (err) {
-    console.error('[Gmail import] Failed:', err);
+  } catch (error) {
+    console.error('[GMAIL IMPORT] run failed', {
+      source,
+      pid: process.pid,
+      startedAt,
+      message: error.message,
+    });
   } finally {
     running = false;
   }
 };
 
-runImport();
-cron.schedule('*/5 * * * *', runImport);
-
-console.log('Cronjob runnging, waiting...');
+// One startup check plus one scheduled import every five minutes; PostgreSQL enforces global cooldown.
+runImport('startup');
+cron.schedule('*/5 * * * *', () => runImport('cron'));
+console.log('[GMAIL IMPORT] worker started', {
+  at: new Date().toISOString(),
+  pid: process.pid,
+  schedule: 'every 5 minutes',
+  maxMessagesPerRun: 20,
+  globalCooldownMinutes: 5,
+});
