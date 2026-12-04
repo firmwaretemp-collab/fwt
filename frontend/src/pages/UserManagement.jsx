@@ -120,7 +120,9 @@ export default function UserManagement() {
               </div>
             )}
             <div className="flex justify-end gap-8">
-              <button className="btn" type="submit">{editingId ? 'Update' : 'Add'}</button>
+              <button className="btn" type="submit" disabled={saving}>
+                {saving ? 'Saving...' : (editingId ? 'Update' : 'Add')}
+              </button>
               {editingId && (
                 <button className="btn btn-secondary" type="button" onClick={handleCancelEdit}>Cancel</button>
               )}

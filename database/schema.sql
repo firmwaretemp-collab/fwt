@@ -79,20 +79,10 @@ CREATE TABLE IF NOT EXISTS machine_model (
     id          SERIAL PRIMARY KEY,
     model_code  VARCHAR(50) NOT NULL UNIQUE,
     name        VARCHAR(200) NOT NULL,
-    description TEXT,
     is_active   BOOLEAN NOT NULL DEFAULT TRUE,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS machine_model_ver (
-    id                SERIAL PRIMARY KEY,
-    machine_model_id  INT NOT NULL REFERENCES machine_model(id) ON DELETE CASCADE,
-    version_code      VARCHAR(50) NOT NULL,
-    description       TEXT,
-    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (machine_model_id, version_code)
-);
 -- WORK ORDERS AND ITEMS
 CREATE TABLE IF NOT EXISTS work_orders (
     id              SERIAL PRIMARY KEY,
@@ -112,7 +102,6 @@ CREATE TABLE IF NOT EXISTS work_order_groups (
     id                         SERIAL PRIMARY KEY,
     work_order_id              INT NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
     machine_model_id           INT REFERENCES machine_model(id),
-    machine_model_version_id   INT REFERENCES machine_model_ver(id),
     serial_number              VARCHAR(100),
     created_at                 TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at                 TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -125,11 +114,9 @@ CREATE TABLE IF NOT EXISTS work_order_items (
     work_order_group_id INT REFERENCES work_order_groups(id) ON DELETE SET NULL,  -- legacy per-group scope; new items are WO-level (NULL)
     item_number         VARCHAR(50) NOT NULL,
     title               VARCHAR(300) NOT NULL,
-    description         TEXT,
     quantity            INT NOT NULL DEFAULT 1,  -- business info only; never factors into man-hours
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    documentation_readiness VARCHAR(10)
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 -- CLASSFDICATIONS TO CHECK LEVEL
 CREATE TABLE IF NOT EXISTS classifications (
@@ -271,7 +258,6 @@ CREATE TABLE IF NOT EXISTS kb_items (
     id                    SERIAL PRIMARY KEY,
     kb_code               VARCHAR(50) NOT NULL UNIQUE,
     title                 VARCHAR(300) NOT NULL,
-    description           TEXT,
     keywords              TEXT,
     fw_related            BOOLEAN NOT NULL,
     complexity_level_id   INT REFERENCES complexity_levels(id),
@@ -280,8 +266,7 @@ CREATE TABLE IF NOT EXISTS kb_items (
     is_active             BOOLEAN NOT NULL DEFAULT TRUE,
     created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    machine_model_id      INT REFERENCES machine_model(id),
-    machine_model_version_id INT REFERENCES machine_model_ver(id)
+    machine_model_id      INT REFERENCES machine_model(id)
 );
 
 -- assist_kb_id FK (kb_items created after classifications)
@@ -323,18 +308,6 @@ CREATE TABLE IF NOT EXISTS production_tasks (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS work_order_documents (
-    id              SERIAL PRIMARY KEY,
-    work_order_id   INT NOT NULL REFERENCES work_orders(id) ON DELETE CASCADE,
-    filename        VARCHAR(255) NOT NULL,
-    original_name   VARCHAR(255) NOT NULL,
-    mime_type       VARCHAR(100),
-    size_bytes      INT,
-    description     TEXT,
-    uploaded_by     INT REFERENCES users(id),
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
 -- FOR RECORD AND TRAVEABILITY EAH
 CREATE TABLE IF NOT EXISTS audit_trail (
     id            SERIAL PRIMARY KEY,
@@ -360,8 +333,8 @@ CREATE TABLE IF NOT EXISTS work_order_access (
 CREATE TABLE IF NOT EXISTS notifications (
     id          BIGSERIAL PRIMARY KEY,
     user_id     INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    status      VARCHAR(50),
-    message     TEXT,
+    status      VARCHAR(50) NOT NULL,
+    message     TEXT NOT NULL,
     entity_id   INT,
     is_read     BOOLEAN NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -394,9 +367,28 @@ CREATE TABLE IF NOT EXISTS work_order_email_update_queue (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CHECK (generation >= sent_generation)
 );
+
 CREATE INDEX IF NOT EXISTS idx_wo_email_update_due
   ON work_order_email_update_queue (due_at)
   WHERE generation > sent_generation;
+
+-- Send-rate limiter events and import scheduler state (also created at runtime by workOrderRepository)
+CREATE TABLE IF NOT EXISTS email_send_rate_events (
+  id BIGSERIAL PRIMARY KEY,
+  attempted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_send_rate_events_attempted_at
+  ON email_send_rate_events (attempted_at);
+
+CREATE TABLE IF NOT EXISTS email_import_control (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  last_started_at TIMESTAMPTZ
+);
+
+INSERT INTO email_import_control (id, last_started_at)
+VALUES (1, NULL)
+ON CONFLICT (id) DO NOTHING;
 
 -- backfill from the durable assignment audit row (guarded: never overwrites a real value)
 UPDATE work_orders wo

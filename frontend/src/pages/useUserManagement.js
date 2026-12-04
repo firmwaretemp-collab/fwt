@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../api/client';
 
 export const RESET_PASSWORD = 'password123';
@@ -29,6 +29,8 @@ export default function useUserManagement() {
   const [activeAdmins, setActiveAdmins] = useState(null);
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('ALL');
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -59,6 +61,9 @@ export default function useUserManagement() {
 
   const handleSave = useCallback(async (e) => {
     e.preventDefault();
+     if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
     setError('');
     try {
       if (editingId) {
@@ -90,6 +95,9 @@ export default function useUserManagement() {
           ? errors.join('; ')
           : err.response?.data?.message || 'Failed to save user'
       );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }, [editingId, form, load]);
 
