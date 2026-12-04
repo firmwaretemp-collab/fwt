@@ -5,10 +5,10 @@ const MAP = {
   CODER_REVIEW: { label: 'Pending Review', cls: 'badge-warning' },
   PENDING: { label: 'Pending', cls: 'badge-info' },
   ANALYZED: { label: 'Open - Analyze', cls: 'badge-warning' },
-  FINALIZED: { label: 'Open - Ready', cls: 'badge-warning' },
+  FINALIZED: { label: 'Open - Ready', cls: 'badge-production' },
   PRODUCTION: { label: 'On-Going', cls: 'badge-success' },
-  READY_TO_CLOSE: { label: 'Final', cls: 'badge-muted' },
-  COMPLETED: { label: 'Close', cls: 'badge-info' },
+  READY_TO_CLOSE: { label: 'Final', cls: 'badge-info' },
+  COMPLETED: { label: 'Close', cls: 'badge-close' },
 };
 
 export const statusBadgeMeta = (status) => MAP[status] || { label: status || 'Unknown', cls: 'badge-muted' };

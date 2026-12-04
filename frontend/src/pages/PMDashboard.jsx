@@ -9,10 +9,10 @@ import useDashboardWoList from './useDashboardWoList';
 
 const STATUS_COLORS = {
   ANALYZED: 'var(--warning)',
-  FINALIZED: 'var(--warning)',
+  FINALIZED: 'var(--production)',
   PRODUCTION: 'var(--success)',
-  READY_TO_CLOSE: 'var(--muted)',
-  COMPLETED: 'var(--info)',
+  READY_TO_CLOSE: 'var(--info)',
+  COMPLETED: 'var(--close)',
 };
 
 function TrendTooltip({ active, payload, label }) {

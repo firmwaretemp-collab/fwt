@@ -53,6 +53,7 @@ export default function WOModelSerial({
                   required
                   readOnly={groups.length > 0}
                   title={groups.length > 0 ? 'A work order holds exactly one machine model' : undefined}
+                  style={{opacity:0.6, cursor:'not-allowed'}}
                 />
               </div>
               <div className="form-row">

@@ -5,6 +5,7 @@ import useAdminDashboard, { RANGE_PRESETS } from './useAdminDashboard';
 import WoDashboardList, { DASHBOARD_WO_COLUMNS } from './WoDashboardList';
 import useDashboardWoList from './useDashboardWoList';
 import FilterSearch from './FilterSearch';
+import EngineerGantt from '../components/EngineerGantt';
 
 const CLASSIFICATION_STATUS_LABELS = {
   CLASSIFIED: 'Classified',
@@ -61,7 +62,7 @@ function TrendTooltip({ active, payload, label }) {
 
 export default function AdminDashboard() {
   const { data, error, loading, preset, changePreset, 
-    trendRefreshing, trendError, workload, uniqueModels,
+    trendRefreshing, trendError, workload, engineerWorkload, uniqueModels,
 } = useAdminDashboard();
   const workOrders = useDashboardWoList();
   useValueToast(error);
@@ -231,6 +232,12 @@ export default function AdminDashboard() {
             </div>
           );
         })()}
+      </div>
+
+      {/* Engineer workload timeline */}
+      <div className="panel mb-16">
+        <h3 className="mb-16">Workload Timeline</h3>
+        <EngineerGantt rows={engineerWorkload} />
       </div>
 
       {/* 6. System Activity Trend */}
