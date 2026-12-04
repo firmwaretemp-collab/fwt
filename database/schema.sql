@@ -88,6 +88,7 @@ CREATE TABLE IF NOT EXISTS work_orders (
     id              SERIAL PRIMARY KEY,
     wo_number       VARCHAR(50) NOT NULL UNIQUE,
     title           VARCHAR(300),
+    description     TEXT,
     customer        VARCHAR(200),
     revision        INT NOT NULL DEFAULT 0 CHECK (revision >= 0),
     status          VARCHAR(30) NOT NULL DEFAULT 'ANALYZED',  -- ANALYZED | FINALIZED | PRODUCTION | READY_TO_CLOSE | COMPLETED
@@ -105,7 +106,7 @@ CREATE TABLE IF NOT EXISTS work_order_groups (
     serial_number              VARCHAR(100),
     created_at                 TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at                 TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (work_order_id, machine_model_id, machine_model_version_id, serial_number)
+    UNIQUE (work_order_id, machine_model_id, serial_number)
 );
 
 CREATE TABLE IF NOT EXISTS work_order_items (
@@ -400,13 +401,12 @@ FROM (
   GROUP BY work_order_id
 ) a
 WHERE a.work_order_id = wo.id
-  AND wo.assigned_coder_id IS NOT NULL
   AND wo.assigned_at IS NULL;
 
 -- fallback for assigned WOs with no audit row
 UPDATE work_orders
 SET assigned_at = created_at
-WHERE assigned_coder_id IS NOT NULL AND assigned_at IS NULL;
+WHERE assigned_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_work_order_comments_wo_created ON work_order_comments(work_order_id, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_work_order_comments_user ON work_order_comments(user_id);
@@ -425,7 +425,6 @@ CREATE INDEX IF NOT EXISTS idx_work_orders_status ON work_orders(status);
 CREATE INDEX IF NOT EXISTS idx_work_orders_created_at ON work_orders(created_at);
 CREATE INDEX IF NOT EXISTS idx_work_order_groups_work_order_id ON work_order_groups(work_order_id);
 CREATE INDEX IF NOT EXISTS idx_work_order_items_work_order_id ON work_order_items(work_order_id);
-CREATE INDEX IF NOT EXISTS idx_kb_items_model ON kb_items (machine_model_id, machine_model_version_id) WHERE is_active = TRUE;
 CREATE INDEX IF NOT EXISTS idx_kb_items_created_at ON kb_items(created_at);
 CREATE INDEX IF NOT EXISTS idx_audit_trail_action_created ON audit_trail(action, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_trail_work_order_id ON audit_trail (work_order_id) WHERE work_order_id IS NOT NULL;
