@@ -1,23 +1,28 @@
 import { useValueToast } from '../components/Toast';
 import { Link, useNavigate } from 'react-router-dom';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import RelativeTime from '../components/RelativeTime';
 import useCoderDashboard from './useCoderDashboard';
 import FilterSearch from './FilterSearch';
-import StatusBadge, {statusBadgeMeta} from '../components/StatusBadge';
+import StatusBadge from '../components/StatusBadge';
 import WoDashboardList, { DASHBOARD_WO_COLUMNS } from './WoDashboardList';
 import useDashboardWoList from './useDashboardWoList';
 
-function CustomTooltip({ active, payload, label }) {
+function toDay(date) {
+  if (!date) return 'No date';
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return 'No date';
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function AssignedTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
+  const row = payload[0].payload;
   return (
     <div className="chart-tip">
       <div className="chart-tip-title">{label}</div>
-      {payload.map((entry) => (
-        <div key={entry.dataKey} style={{ color: entry.color || entry.payload?.fill }}>
-          {entry.name}: {entry.value} items ({entry.dataKey.includes('queued') ? entry.payload.hours_queued : entry.payload.hours_completed}h)
-        </div>
-      ))}
+      <div>{row.count} work order{row.count === 1 ? '' : 's'}</div>
+      <div>{Number(row.hours || 0).toFixed(1)}h</div>
     </div>
   );
 }
@@ -25,7 +30,7 @@ function CustomTooltip({ active, payload, label }) {
 export default function CoderDashboard() {
   const {
     data, error, loading,
-    filteredReviewQueue, dashboardKpis, filteredWorkload, filteredTrend,
+    filteredReviewQueue, dashboardKpis, filteredWorkload,
     hasActiveFilters,
   } = useCoderDashboard();
   useValueToast(error);
@@ -49,6 +54,15 @@ export default function CoderDashboard() {
   const globalDone = allQueue.filter((r) => ['CLASSIFIED', 'NON_FIRMWARE'].includes(r.classification_status)).length;
   const globalOpen = allQueue.filter((r) => r.classification_status === 'CODER_REVIEW').length;
   const myWorkOrders = data.my_work_orders || [];
+  const assignedByDate = [...myWorkOrders]
+    .sort((a, b) => new Date(a.last_activity || 0) - new Date(b.last_activity || 0))
+    .reduce((acc, wo) => {
+      const date = toDay(wo.last_activity);
+      const row = acc.find((r) => r.date === date);
+      if (row) { row.count += 1; row.hours += Number(wo.total_hours || 0); }
+      else acc.push({ date, count: 1, hours: Number(wo.total_hours || 0) });
+      return acc;
+    }, []);
   return (
     <div className='dashboard coder-dashboard'>
       {/* User KPI card*/}
@@ -116,8 +130,8 @@ export default function CoderDashboard() {
                   <th>Work Order</th>
                   <th>Customer</th>
                   <th>Status</th>
-                  <th>Open Items</th>
                   <th>Hours</th>
+                  <th>Complete Estimation</th>
                   <th>Updated</th>
                 </tr>
               </thead>
@@ -127,14 +141,10 @@ export default function CoderDashboard() {
                     <td><Link to={`/work-orders/${w.id}`}><strong>{w.wo_number}</strong></Link></td>
                     <td className="text-muted">{w.customer || '-'}</td>
                     <td><StatusBadge status={w.status} /></td>
-                    <td>
-                      {w.open_count > 0 ? (
-                        <span className="badge badge-warning">{w.open_count} of {w.item_count}</span>
-                      ) : (
-                        <span className="text-muted">{w.done_count}/{w.item_count}</span>
-                      )}
-                    </td>
                     <td>{w.total_hours > 0 ? `${Number(w.total_hours).toFixed(1)}h` : '-'}</td>
+                    <td>
+                      {w.estimated_completion_date ? `${new Date(w.estimated_completion_date).toLocaleDateString()}` : '-'} 
+                    </td>
                     <td className="text-muted">{w.last_activity ? <RelativeTime date={w.last_activity} /> : '-'}</td>
                   </tr>
                 ))}
@@ -219,41 +229,19 @@ export default function CoderDashboard() {
       </div>
 
 
-      {/* 6. Workload Trend */}
+      {/* 6. Assigned Work Orders */}
       <div className="panel mb-16">
-        <h3 className="mb-16">Workload</h3>
-        {filteredTrend.length === 0 ? (
-          <div className="text-muted">No trend data available.</div>
+        <h3 className="mb-16">Assigned Work Orders</h3>
+        {assignedByDate.length === 0 ? (
+          <div className="text-muted">No work orders assigned to you.</div>
         ) : (
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={filteredTrend} margin={{ top: 12, right: 20, left: 0, bottom: 5 }} barCategoryGap="28%" barGap={3}>
-              <defs>
-                <linearGradient id="coderQueued" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" className="chart-stop-coder-queued-top" />
-                  <stop offset="100%" className="chart-stop-coder-queued-bot" />
-                </linearGradient>
-                <linearGradient id="coderDone" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" className="chart-stop-done-top" />
-                  <stop offset="100%" className="chart-stop-done-bot" />
-                </linearGradient>
-              </defs>
+            <BarChart data={assignedByDate} margin={{ top: 12, right: 20, left: 0, bottom: 5 }} barCategoryGap="28%">
               <CartesianGrid strokeDasharray="3 6" stroke="var(--chart-grid)" vertical={false} />
-              <XAxis
-                dataKey="week"
-                tickFormatter={(d) => {
-                  const date = new Date(d);
-                  return `${date.getMonth() + 1}/${date.getDate()}`;
-                }}
-                stroke="var(--chart-axis)"
-                tickLine={false}
-                axisLine={{ stroke: 'var(--chart-grid)' }}
-                fontSize={12}
-              />
+              <XAxis dataKey="date" stroke="var(--chart-axis)" tickLine={false} axisLine={{ stroke: 'var(--chart-grid)' }} fontSize={12} />
               <YAxis stroke="var(--chart-axis)" tickLine={false} axisLine={false} fontSize={12} allowDecimals={false} />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--chart-cursor)' }} />
-              <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
-              <Bar dataKey="items_queued" name="Queued" fill="url(#coderQueued)" stackId="workload" radius={[6, 6, 0, 0]} maxBarSize={28} />
-              <Bar dataKey="items_completed" name="Completed" fill="url(#coderDone)" stackId="workload" radius={[6, 6, 0, 0]} maxBarSize={28} />
+              <Tooltip content={<AssignedTooltip />} cursor={{ fill: 'var(--chart-cursor)' }} />
+              <Bar dataKey="hours" name="Hours" fill="var(--accent)" radius={[6, 6, 0, 0]} maxBarSize={48} />
             </BarChart>
           </ResponsiveContainer>
         )}

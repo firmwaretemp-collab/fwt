@@ -6,6 +6,7 @@ import FilterSearch from './FilterSearch';
 import {statusBadgeMeta} from '../components/StatusBadge';
 import WoDashboardList, { DASHBOARD_WO_COLUMNS } from './WoDashboardList';
 import useDashboardWoList from './useDashboardWoList';
+import WorkloadOverview from '../components/work-order/workloadOverview';
 
 const STATUS_COLORS = {
   ANALYZED: 'var(--warning)',
@@ -172,45 +173,7 @@ export default function PMDashboard() {
         )}
       </section>
 
-      {/* 4. Workload / Estimation Overview adjustable later*/}
-      <div className="panel">
-        <h3 className="mb-16">Workload Overview</h3>
-        {(() => {
-          const queued = filteredWorkload.queued;
-          const inProgress = filteredWorkload.in_progress;
-          const completed = filteredWorkload.completed;
-          const total = queued + inProgress + completed;
-          const pct = (v) => (total > 0 ? Math.round((v / total) * 100) : 0);
-          return (
-            <div className="work-grid">
-              <div className="work-card">
-                <span className="work-bar" style={{ background: 'var(--text-faint)' }} />
-                <div className="work-label">Queued Hours</div>
-                <div className="work-value">{queued.toFixed(1)}h</div>
-                <div className="work-sub">{queued > 0 ? `${pct(queued)}% pending backlog` : '0 pending backlog'}</div>
-              </div>
-              <div className="work-card">
-                <span className="work-bar" style={{ background: 'var(--accent)' }} />
-                <div className="work-label">In Progress Hours</div>
-                <div className="work-value">{inProgress.toFixed(1)}h</div>
-                <div className="work-sub" style={{ color: 'var(--accent)' }}>{pct(inProgress)}% active burden</div>
-              </div>
-              <div className="work-card">
-                <span className="work-bar" style={{ background: 'var(--success)' }} />
-                <div className="work-label">Completed Hours</div>
-                <div className="work-value">{completed.toFixed(1)}h</div>
-                <div className="work-sub" style={{ color: 'var(--success)' }}>{pct(completed)}% closed-out work</div>
-              </div>
-              <div className="work-card">
-                <span className="work-bar" style={{ background: 'var(--accent)' }} />
-                <div className="work-label">Total Hours</div>
-                <div className="work-value">{total.toFixed(1)}h</div>
-                <div className="work-sub">total estimated hours</div>
-              </div>
-            </div>
-          );
-        })()}
-      </div>
+     <WorkloadOverview workload={filteredWorkload} />
     </div>
 
       {/* 5. Workload & Status Trend */}

@@ -27,21 +27,8 @@ const initialFilters = {
   dateTo: '',
 };
 
-function formatLocalDate(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
-function getWeekStart(dateStr) {
-  const d = new Date(dateStr);
-  const day = d.getDay();
-  const diff = d.getDate() - day;
-  d.setDate(diff);
-  d.setHours(0, 0, 0, 0);
-  return formatLocalDate(d);
-}
+
 
 export default function useCoderDashboard() {
   const [data, setData] = useState(null);
@@ -177,55 +164,7 @@ export default function useCoderDashboard() {
     return { queued_hours: queued, in_progress_hours: inProgress, completed_hours: completed };
   }, [filteredWorkQueue]);
 
-  const TREND_DAYS = 90;
-  const filteredTrend = useMemo(() => {
-    const weeks = [];
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - d.getDay() - (i * 7));
-      d.setHours(0, 0, 0, 0);
-      weeks.push({ week: formatLocalDate(d), items_queued: 0, items_completed: 0, hours_queued: 0, hours_completed: 0 });
-    }
-    // Alternatively, build 90-day span? But chart is weekly buckets. Using 12 full weeks before current week to cover ~90 days
-    const filteredWeeks = [];
-    for (let i = 12; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - d.getDay() - (i * 7));
-      d.setHours(0, 0, 0, 0);
-      filteredWeeks.push({ week: formatLocalDate(d), items_queued: 0, items_completed: 0, hours_queued: 0, hours_completed: 0 });
-    }
-    filteredWeeks.forEach((w) => weeks.push(w));
-    // deduplicate
-    const map = new Map();
-    weeks.forEach((w) => map.set(w.week, { ...map.get(w.week) || { week: w.week, items_queued: 0, items_completed: 0, hours_queued: 0, hours_completed: 0 }, items_queued: map.get(w.week)?.items_queued || w.items_queued, items_completed: map.get(w.week)?.items_completed || w.items_completed, hours_queued: Number(map.get(w.week)?.hours_queued || 0) + Number(w.hours_queued || 0), hours_completed: Number(map.get(w.week)?.hours_completed || 0) + Number(w.hours_completed || 0) }));
-    // simpler
-    const wk = [];
-    for (let i = 12; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - d.getDay() - (i * 7));
-      d.setHours(0, 0, 0, 0);
-      wk.push({ week: formatLocalDate(d), items_queued: 0, items_completed: 0, hours_queued: 0, hours_completed: 0 });
-    }
-    // fill
-    const byWeek = new Map(wk.map((x) => [x.week, { ...x }]));
-    filteredReviewQueue.forEach((r) => {
-      if (!r.created_at) return;
-      const ws = getWeekStart(r.created_at);
-      if (byWeek.has(ws)) {
-        byWeek.get(ws).items_queued += 1;
-        byWeek.get(ws).hours_queued += r.estimated_hours || 0;
-      }
-    });
-    filteredWorkQueue.forEach((r) => {
-      if (!r.created_at) return;
-      const ws = getWeekStart(r.created_at);
-      if (byWeek.has(ws) && ['CLASSIFIED', 'NON_FIRMWARE'].includes(r.classification_status)) {
-        byWeek.get(ws).items_completed += 1;
-        byWeek.get(ws).hours_completed += r.estimated_hours || 0;
-      }
-    });
-    return [...byWeek.values()];
-  }, [filteredReviewQueue, filteredWorkQueue]);
+
 
   return {
     data,
@@ -240,7 +179,6 @@ export default function useCoderDashboard() {
     filteredWorkQueue,
     dashboardKpis,
     filteredWorkload,
-    filteredTrend,
     matchingCount,
     totalCount,
     hasActiveFilters,

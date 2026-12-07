@@ -1,5 +1,4 @@
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { statusBadgeMeta } from './StatusBadge';
 
 const DAY = 86400000;
 const STATUS_COLORS = {
@@ -19,19 +18,14 @@ const formatFull = (ts) => {
 
 function GanttTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
-  const row = payload[0]?.payload;
-  if (!row?.wo_id) return null;
-  const statusMeta = statusBadgeMeta(row.status);
+  const seg = payload[0];
+  if (typeof seg.dataKey !== 'string' || !seg.dataKey.startsWith('duration_')) return null;
+  const wo = seg.payload?.[`meta_${seg.dataKey.slice('duration_'.length)}`];
+  if (!wo) return null;
   return (
     <div className="chart-tip">
-      <div className="chart-tip-title">{row.wo_number} · {row.engineer}</div>
-      <div>{row.customer || '-'}</div>
-      <div>{statusMeta.label}</div>
-      <div>{formatFull(row.started_at)} → {formatFull(row.ended_at)}</div>
-      <div>
-        {row.total_hours > 0 ? `${Number(row.total_hours).toFixed(1)}h` : '-'}
-        {' · '}{row.open_count}/{row.item_count} open
-      </div>
+      <div className="chart-tip-title">{wo.customer || '-'}</div>
+      <div>{formatFull(wo.timeline_start_at || wo.started_at)} → {formatFull(wo.estimated_completion_date || wo.ended_at)}</div>
     </div>
   );
 }
@@ -41,31 +35,46 @@ export default function EngineerGantt({ rows = [] }) {
 
   const now = Date.now();
   const ranges = rows
-    .filter((row) => row.wo_id && row.started_at)
+    .filter((row) => row.wo_id && (row.timeline_start_at || row.started_at))
     .map((row) => {
-      const start = new Date(row.started_at).getTime();
+      const start = new Date(row.timeline_start_at || row.started_at).getTime();
+      const endValue = row.estimated_completion_date || row.ended_at || now;
       // Floor to one day so same-day assignments stay visible.
-      const end = Math.max(new Date(row.ended_at || now).getTime(), start + DAY);
+      const end = Math.max(new Date(endValue).getTime(), start + DAY);
       return { start, end };
     });
   const domainStart = startOfDay(ranges.length ? Math.min(...ranges.map((r) => r.start)) : now - 7 * DAY);
   const domainEnd = endOfDay(Math.max(now, ...ranges.map((r) => r.end)));
 
-  const chartRows = rows.map((row) => {
-    if (!row.wo_id || !row.started_at) {
-      return { ...row, label: `${row.engineer} · idle`, offset: null, duration: null };
-    }
-    const start = new Date(row.started_at).getTime();
-    const end = Math.max(new Date(row.ended_at || now).getTime(), start + DAY);
-    return {
-      ...row,
-      label: `${row.engineer}`,
-      offset: start - domainStart,
-      duration: end - start,
-    };
+  const byEngineer = [];
+  const seen = new Map();
+  for (const row of rows) {
+    let g = seen.get(row.coder_id);
+    if (!g) { g = { coder_id: row.coder_id, engineer: row.engineer, wos: [] }; seen.set(row.coder_id, g); byEngineer.push(g); }
+    if (row.wo_id && (row.timeline_start_at || row.started_at)) g.wos.push(row);
+  }
+
+  let maxSlots = 0;
+  const chartRows = byEngineer.map((g) => {
+    const wos = g.wos.slice().sort((a, b) => new Date(a.timeline_start_at || a.started_at) - new Date(b.timeline_start_at || b.started_at));
+    maxSlots = Math.max(maxSlots, wos.length);
+    const out = { label: wos.length ? g.engineer : `${g.engineer} · idle`, coder_id: g.coder_id };
+    let prevEnd = domainStart;
+    wos.forEach((wo, i) => {
+      const start = new Date(wo.timeline_start_at || wo.started_at).getTime();
+      const endValue = wo.estimated_completion_date || wo.ended_at || now;
+      const end = Math.max(new Date(endValue).getTime(), start + DAY);
+      // shortcut: overlapping same-engineer WOs render end-to-start, not overlapped, upgrade to custom SVG shapes if overlap becomes real
+      const gap = Math.max(0, start - prevEnd);
+      out[`offset_${i}`] = gap;
+      out[`duration_${i}`] = end - start;
+      out[`meta_${i}`] = { ...wo, engineer: g.engineer };
+      prevEnd = start + gap + (end - start);
+    });
+    return out;
   });
 
-  const usedStatuses = Object.keys(STATUS_COLORS).filter((status) => chartRows.some((row) => row.status === status));
+  const slots = Array.from({ length: maxSlots }, (_, i) => i);
 
   return (
     <div>
@@ -96,16 +105,16 @@ export default function EngineerGantt({ rows = [] }) {
             axisLine={false}
             tick={{ fontSize: 14 }}
           />
-          <Tooltip content={<GanttTooltip />} cursor={{ fill: 'var(--chart-cursor)' }} />
-          <Bar dataKey="offset" stackId="wo" fill="transparent" isAnimationActive={false} />
-          <Bar dataKey="duration" stackId="wo" isAnimationActive={false} radius={[4, 4, 4, 4]}>
-            {chartRows.map((row) => (
-              <Cell
-                key={`${row.coder_id}-${row.wo_id || 'idle'}`}
-                fill={STATUS_COLORS[row.status] || 'var(--text-faint)'}
-              />
-            ))}
-          </Bar>
+          <Tooltip shared={false} content={<GanttTooltip />} />
+          {slots.flatMap((i) => [
+            <Bar key={`o${i}`} dataKey={`offset_${i}`} stackId="g" fill="transparent" isAnimationActive={false} />,
+            <Bar key={`d${i}`} dataKey={`duration_${i}`} stackId="g" isAnimationActive={false} radius={[4, 4, 4, 4]}>
+              {chartRows.map((row) => {
+                const wo = row[`meta_${i}`];
+                return <Cell key={`${row.coder_id}-${i}`} fill={wo ? (STATUS_COLORS[wo.status] || 'var(--text-faint)') : 'transparent'} />;
+              })}
+            </Bar>,
+          ])}
         </BarChart>
       </ResponsiveContainer>
     </div>

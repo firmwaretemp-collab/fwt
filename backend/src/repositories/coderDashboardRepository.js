@@ -171,6 +171,7 @@ const findWoQueue = async ({ page = 1, limit = 10, ...filters } = {}) => {
   const offsetPh = `$${params.length}`;
   const result = await pool.query(
     `SELECT wo.id, wo.wo_number, wo.title, wo.customer, wo.status, wo.updated_at,
+            wo.estimated_completion_date,
             COUNT(woi.id)::int AS item_count,
             COUNT(*) FILTER (WHERE c.status = 'CODER_REVIEW')::int AS open_count,
             COUNT(*) FILTER (WHERE c.status IN ('CLASSIFIED', 'NON_FIRMWARE'))::int AS done_count,
@@ -191,50 +192,6 @@ const findWoQueue = async ({ page = 1, limit = 10, ...filters } = {}) => {
   return result.rows;
 };
 
-const findWeeklyTrend = async (weeks = 13) => {
-  const result = await pool.query(
-    `WITH weeks AS (
-       SELECT generate_series(
-         date_trunc('week', NOW() - ($1 || ' weeks')::interval),
-         date_trunc('week', NOW()),
-         '1 week'::interval
-       )::date AS week_start
-     )
-     SELECT
-       w.week_start,
-       COALESCE(queued.cnt, 0)::int AS items_queued,
-       COALESCE(completed.cnt, 0)::int AS items_completed,
-       COALESCE(queued.hrs, 0)::numeric AS hours_queued,
-       COALESCE(completed.hrs, 0)::numeric AS hours_completed
-     FROM weeks w
-     LEFT JOIN (
-       SELECT date_trunc('week', c.created_at)::date AS week_start,
-              COUNT(*)::int AS cnt,
-              COALESCE(SUM(COALESCE(ie.total_hours, 0)), 0)::numeric AS hrs
-       FROM classifications c
-       JOIN work_order_items woi ON woi.id = c.work_order_item_id
-       JOIN work_orders wo ON wo.id = woi.work_order_id
-       LEFT JOIN item_estimations ie ON ie.work_order_item_id = woi.id
-       WHERE c.status = 'CODER_REVIEW'
-       GROUP BY date_trunc('week', c.created_at)
-     ) queued ON queued.week_start = w.week_start
-     LEFT JOIN (
-       SELECT date_trunc('week', c.reviewed_at)::date AS week_start,
-              COUNT(*)::int AS cnt,
-              COALESCE(SUM(COALESCE(ie.total_hours, 0)), 0)::numeric AS hrs
-       FROM classifications c
-       JOIN work_order_items woi ON woi.id = c.work_order_item_id
-       JOIN work_orders wo ON wo.id = woi.work_order_id
-       LEFT JOIN item_estimations ie ON ie.work_order_item_id = woi.id
-       WHERE c.reviewed_at IS NOT NULL
-         AND c.status IN ('CLASSIFIED', 'NON_FIRMWARE')
-       GROUP BY date_trunc('week', c.reviewed_at)
-     ) completed ON completed.week_start = w.week_start
-     ORDER BY w.week_start ASC`,
-    [weeks]
-  );
-  return result.rows;
-};
 
 module.exports = {
   findKpis,
@@ -244,5 +201,4 @@ module.exports = {
   countWoQueue,
   findMachineModels,
   WOList,
-  findWeeklyTrend,
 };

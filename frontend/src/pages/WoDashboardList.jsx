@@ -14,20 +14,20 @@ export const DASHBOARD_WO_COLUMNS = [
   },
   { key: 'customer', label: 'Customer', className: 'text-muted', render: (workOrder) => workOrder.customer || '-' },
   { key: 'status', label: 'Status', render: (workOrder) => <StatusBadge status={workOrder.status} /> },
-  {
-    key: 'open-items',
-    label: 'Open Items',
-    render: (workOrder) => Number(workOrder.open_count) > 0
-      ? <span className="badge badge-warning">{workOrder.open_count} of {workOrder.item_count}</span>
-      : <span className="text-muted">{workOrder.done_count ?? workOrder.items_classified ?? 0}/{workOrder.item_count ?? 0}</span>,
-  },
-  {
+ {
     key: 'hours',
     label: 'Hours',
     render: (workOrder) => {
       const hours = Number(workOrder.total_hours ?? workOrder.total_estimated_hours) || 0;
       return hours > 0 ? `${hours.toFixed(1)}h` : '-';
     },
+  },
+  {
+    key: 'estimation',
+    label: 'Complete Estimation',
+    render: (workOrder) => (workOrder.estimated_completion_date
+      ? new Date(workOrder.estimated_completion_date).toLocaleDateString()
+      : '-'),
   },
   {
     key: 'updated',

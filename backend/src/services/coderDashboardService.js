@@ -12,17 +12,17 @@ const mapWorkOrder = (r) => ({
   done_count: Number(r.done_count) || 0,
   total_hours: Number(r.total_hours) || 0,
   last_activity: r.last_activity,
+  estimated_completion_date: r.estimated_completion_date,
 });
 
 const getCoderDashboard = async (userId, { workOrderPage = 1, workOrderSearch = '', workOrderStatus = 'ALL', complexity = 'ALL', classificationStatus = 'ALL', machineModelCode = '', dateFrom = '', dateTo = '' } = {}) => {
-  const [kpis, reviewQueue, workQueue, workOrderQueue, workOrderQueueTotal, myWorkOrders, trend, machineModels] = await Promise.all([
+  const [kpis, reviewQueue, workQueue, workOrderQueue, workOrderQueueTotal, myWorkOrders, machineModels] = await Promise.all([
     coderDashboardRepository.findKpis(),
     coderDashboardRepository.findReviewQueue(),
     coderDashboardRepository.findWorkQueue(),
     coderDashboardRepository.findWoQueue({ page: workOrderPage, limit: WORK_ORDER_LIMIT, search: workOrderSearch, woStatus: workOrderStatus, complexity, classification: classificationStatus, machineModelCode, dateFrom, dateTo }),
     coderDashboardRepository.countWoQueue({ search: workOrderSearch, woStatus: workOrderStatus, complexity, classification: classificationStatus, machineModelCode, dateFrom, dateTo }),
     coderDashboardRepository.findWoQueue({ assignedCoderId: userId, limit: WORK_ORDER_LIMIT }),
-    coderDashboardRepository.findWeeklyTrend(13),
     coderDashboardRepository.findMachineModels(),
   ]);
 
@@ -88,13 +88,6 @@ const getCoderDashboard = async (userId, { workOrderPage = 1, workOrderSearch = 
         .reduce((sum, r) => sum + (Number(r.estimated_hours) || 0), 0),
       completed_hours: Number(kpis.completed_hours) || 0,
     },
-    trend: trend.map((r) => ({
-      week: r.week_start,
-      items_queued: r.items_queued,
-      items_completed: r.items_completed,
-      hours_queued: Number(r.hours_queued) || 0,
-      hours_completed: Number(r.hours_completed) || 0,
-    })),
   };
 };
 
