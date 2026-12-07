@@ -6,7 +6,7 @@ import FilterSearch from './FilterSearch';
 import {statusBadgeMeta} from '../components/StatusBadge';
 import WoDashboardList, { DASHBOARD_WO_COLUMNS } from './WoDashboardList';
 import useDashboardWoList from './useDashboardWoList';
-import WorkloadOverview from '../components/work-order/workloadOverview';
+import WorkloadOverview from '../components/work-order/WorkloadOverview';
 
 const STATUS_COLORS = {
   ANALYZED: 'var(--warning)',
