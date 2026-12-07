@@ -6,7 +6,7 @@ import WoDashboardList, { DASHBOARD_WO_COLUMNS } from './WoDashboardList';
 import useDashboardWoList from './useDashboardWoList';
 import FilterSearch from './FilterSearch';
 import EngineerGantt from '../components/EngineerGantt';
-import WorkloadOverview from '../components/work-order/workloadOverview';
+import WorkloadOverview from '../components/work-order/WorkloadOverview';
 
 const CLASSIFICATION_STATUS_LABELS = {
   CLASSIFIED: 'Classified',
