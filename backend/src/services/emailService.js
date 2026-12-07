@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const jwt = require('jsonwebtoken');
 const { google } = require('googleapis');
 const { ApiError } = require('../middleware/errorHandler');
@@ -66,17 +64,6 @@ const sendMail = async ({ to, subject, text = '', html = '' }) => {
   return data;
 };
 
-const saveRefreshToken = (token) => {
-  // shortcut: rewrites backend/.env in place; on a read-only/container .env paste GMAIL_REFRESH_TOKEN by hand
-  const envPath = path.join(__dirname, '../../.env');
-  const line = `GMAIL_REFRESH_TOKEN=${token}`;
-  const body = fs.readFileSync(envPath, 'utf8');
-  fs.writeFileSync(envPath, /^GMAIL_REFRESH_TOKEN=.*$/m.test(body)
-    ? body.replace(/^GMAIL_REFRESH_TOKEN=.*$/m, line)
-    : `${body.trimEnd()}\n${line}\n`);
-  process.env.GMAIL_REFRESH_TOKEN = token; // no restart needed
-};
-
 const handleCallback = async (code, state) => {
   try {
     if (jwt.verify(state, process.env.JWT_SECRET).purpose !== 'gmail-oauth') throw new Error();
@@ -85,7 +72,8 @@ const handleCallback = async (code, state) => {
   }
   const { tokens } = await newAuth().getToken(code);
   if (!tokens.refresh_token) throw new ApiError(400, 'No refresh token returned — remove app access at myaccount.google.com/permissions and retry');
-  saveRefreshToken(tokens.refresh_token);
+  process.env.GMAIL_REFRESH_TOKEN = tokens.refresh_token;
+  return { configured: true };
 };
 
 const client = () => {
