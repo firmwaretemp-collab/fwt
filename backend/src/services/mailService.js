@@ -1,24 +1,9 @@
-const nodemailer = require('nodemailer');
+const emailService = require('./emailService');
 
-let transporter = null;
-
-const isConfigured = () => Boolean(process.env.SMTP_HOST);
-
-const getTransporter = () => {
-  if (transporter) return transporter;
-  transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: /^(1|true|yes)$/i.test(String(process.env.SMTP_SECURE || '')),
-    auth: process.env.SMTP_USER
-      ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD }
-      : undefined,
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 10000,
-  });
-  return transporter;
-};
+const isConfigured = () => Boolean(
+  emailService.isConfigured?.()
+  && process.env.GMAIL_REFRESH_TOKEN
+);
 
 const escapeHtml = (value) =>
   String(value)
@@ -29,15 +14,14 @@ const escapeHtml = (value) =>
 
 const sendAccountCreated = async ({ to, username, roles, initialPassword }) => {
   if (!isConfigured()) {
-    return { sent: false, error: 'Email is not configured (SMTP_HOST is missing)' };
+    return { sent: false, error: 'Gmail is not configured' };
   }
 
   const loginUrl = process.env.APP_LOGIN_URL || 'http://localhost:5173/login';
-  const from = process.env.SMTP_FROM || 'no-reply@localhost';
   const roleText = Array.isArray(roles) ? roles.join(', ') : String(roles || '');
   const appName = 'Firmware Custom';
 
-  const lines = [
+  const text = [
     `Hello ${username},`,
     '',
     `An account has been created for you on ${appName}.`,
@@ -49,7 +33,7 @@ const sendAccountCreated = async ({ to, username, roles, initialPassword }) => {
     `Initial password: ${initialPassword}`,
     '',
     'Sign in and change your password right away. If you were not expecting this email, contact your administrator.',
-  ];
+  ].join('\n');
 
   const html = `<p>Hello ${escapeHtml(username)},</p>
 <p>An account has been created for you on ${appName}.</p>
@@ -63,11 +47,10 @@ const sendAccountCreated = async ({ to, username, roles, initialPassword }) => {
 <p>Sign in and change your password right away. If you were not expecting this email, contact your administrator.</p>`;
 
   try {
-    await getTransporter().sendMail({
-      from,
+    await emailService.sendMail({
       to,
       subject: `Your ${appName} account has been created`,
-      text: lines.join('\n'),
+      text,
       html,
     });
     return { sent: true, error: null };
@@ -77,34 +60,36 @@ const sendAccountCreated = async ({ to, username, roles, initialPassword }) => {
   }
 };
 
-const sendPasswordReset = async ({to, username, resetUrl, expiresMinutes}) => {
-  if(!isConfigured()) {
-    return{sent:false, error: `Email is not configured`};
+const sendPasswordReset = async ({ to, username, resetUrl, expiresMinutes }) => {
+  if (!isConfigured()) {
+    return { sent: false, error: 'Gmail is not configured' };
   }
 
-  const from = process.env.SMTP_FROM;
   const appName = 'Firmware Custom';
-  
-  const lines = [ `Hello ${username},`,
+  const text = [
+    `Hello ${username},`,
     '',
     `A password reset was requested for your ${appName}: ${username} account.`,
     '',
     `Password reset URL: ${resetUrl}`,
     '',
     `This reset link will expire in ${expiresMinutes} minutes and can be used only once.`,
-    'If you did not request this action, please ignore this email.'
-  ];
+    'If you did not request this action, please ignore this email.',
+  ].join('\n');
 
-  const html = `<p>Hello ${escapeHtml(username)}, </p>
-  <p>A password reset was requested for your ${appName}: ${escapeHtml(username)} account.</p>
-  <p>Password reset URL: <a href= "${escapeHtml(resetUrl)}"> to reset your password</a></p>
-  <p>This reset link will expire in ${escapeHtml(expiresMinutes)} minutes and can be used only once. If you did not request for this action, please ignore this email.
-  </p>`;
+  const html = `<p>Hello ${escapeHtml(username)},</p>
+<p>A password reset was requested for your ${appName}: ${escapeHtml(username)} account.</p>
+<p>Password reset URL: <a href="${escapeHtml(resetUrl)}">Reset your password</a></p>
+<p>This reset link will expire in ${escapeHtml(expiresMinutes)} minutes and can be used only once. If you did not request this action, please ignore this email.</p>`;
+
   try {
-    await getTransporter().sendMail({
-      from, to, subject:`Password reset for: ${appName}`, text: lines.join('\n'), html
+    await emailService.sendMail({
+      to,
+      subject: `Password reset for ${appName}`,
+      text,
+      html,
     });
-    return{sent: true, error: null};
+    return { sent: true, error: null };
   } catch (err) {
     console.error(`Password reset email to ${to} failed: ${err.message}`);
     return { sent: false, error: 'Could not deliver the account email' };
