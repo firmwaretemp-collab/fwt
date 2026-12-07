@@ -142,4 +142,37 @@ const getAttachment = async (messageId, attachmentId) => {
   return Buffer.from(data.data, 'base64url');
 };
 
-module.exports = { getAuthUrl, handleCallback, listEmails, getEmail, isConfigured, attachmentsOf, getAttachment, toBase64Url, sendMail};
+const ensureLabel = async (name) => {
+  const gmail = client();
+  const { data } = await gmail.users.labels.list({ userId: 'me' });
+  const existing = (data.labels || []).find((label) => label.name === name);
+
+  if (existing) return existing.id;
+
+  const { data: created } = await gmail.users.labels.create({
+    userId: 'me',
+    requestBody: {
+      name,
+      labelListVisibility: 'labelShow',
+      messageListVisibility: 'show',
+    },
+  });
+
+  return created.id;
+};
+
+const addLabelToMessages = async (messageIds, labelId) => {
+  if (!messageIds.length) return;
+
+  await client().users.messages.batchModify({
+    userId: 'me',
+    requestBody: {
+      ids: messageIds,
+      addLabelIds: [labelId],
+    },
+  });
+};
+
+module.exports = { getAuthUrl, handleCallback, listEmails, getEmail, isConfigured, attachmentsOf, getAttachment, toBase64Url, sendMail,
+  ensureLabel, addLabelToMessages
+};

@@ -50,8 +50,14 @@ const rejectionReason = (attachment, fields, filenameMatch) => {
 const runImportFromGmail = async ({
   q = DEFAULT_QUERY, max = 10, user, ip_address,
 } = {}) => {
-  const messages = await emailService.listEmails({ q, maxResults: max });
+  const processedLabel = 'WO_IMPORTED';
+  const labelId = await emailService.ensureLabel(processedLabel);
+  const messages = await emailService.listEmails({
+    q: `${q} -label:${processedLabel}`,
+    maxResults: max,
+  });
   const result = { imported: [], skipped: [], failed: [] };
+  const retryMessageIds = new Set();
 
   for (const message of messages) {
     const messageId = message.id;
@@ -64,10 +70,12 @@ const runImportFromGmail = async ({
 
       sender = await userRepository.findUserActiveWithEmailId(senderEmail);
       if (!sender) {
+        retryMessageIds.add(messageId);
         result.skipped.push({ message_id: messageId, from: senderEmail, reason: 'User is not registered/inactive' });
         continue;
       }
       if (!sender.roles.includes('PM')) {
+        retryMessageIds.add(messageId);
         result.skipped.push({ message_id: messageId, from: senderEmail, reason: 'User is not on the customer list' });
         continue;
       }
@@ -208,6 +216,25 @@ const runImportFromGmail = async ({
           reason: err.message,
         });
       }
+    }
+  }
+
+  const retryIds = new Set([
+    ...retryMessageIds,
+    ...result.failed.map((item) => item.message_id),
+  ]);
+  const completedMessageIds = messages
+    .filter((message) => !retryIds.has(message.id))
+    .map((message) => message.id);
+
+  try {
+    await emailService.addLabelToMessages(completedMessageIds, labelId);
+  } catch (error) {
+    for (const messageId of completedMessageIds) {
+      result.failed.push({
+        message_id: messageId,
+        reason: `Failed to apply Gmail label ${processedLabel}: ${error.message}`,
+      });
     }
   }
 
