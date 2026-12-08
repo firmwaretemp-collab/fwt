@@ -33,8 +33,4 @@ const upsert = async (name, { ciphertext, iv, authTag }) => {
   );
 };
 
-<<<<<<< HEAD
 module.exports = { ensureTable, get, upsert };
-=======
-module.exports = { ensureTable, get, upsert };
->>>>>>> 122e67e (gate and gant chart optimize)
