@@ -89,6 +89,14 @@ export default function WorkOrderDetail() {
   const canStartProduction = Boolean(
     isCoder && assignedCoderId != null && user && Number(assignedCoderId) === Number(user.id)
   );
+  const missingRequestRequirements = [
+    assignedCoderId == null && 'assign a coder',
+    hasFirmwareItems && !wo.firmware_name?.trim() && 'set firmware name',
+    hasFirmwareItems && !wo.firmware_version?.trim() && 'set firmware version',
+  ].filter(Boolean);
+  const requestWorkOrderDisabledReason = missingRequestRequirements.length
+    ? `To request this work order, ${missingRequestRequirements.join(' and ')}.`
+    : undefined;
 
   return (
     <div className="glass-page">
@@ -105,6 +113,7 @@ export default function WorkOrderDetail() {
         openCompleteConfirm={openCompleteConfirm}
         reviewedItems={reviewedItems}
         allNonFirmware={allNonFirmware}
+        requestWorkOrderDisabledReason={requestWorkOrderDisabledReason}
         completeAllLabel={completeAllLabel}
         countOpenItem={countOpenItem}
         openTaskCount={openTaskCount}
@@ -280,7 +289,7 @@ export default function WorkOrderDetail() {
         title={allNonFirmware ? 'Complete Work Order?' : 'Request Work Order?'}
         message={allNonFirmware
           ? 'This work order has no firmware-related items. Confirming will complete it directly without any obligation with Firmware Engineer. This action is irreversible.'
-          : 'Are you sure you want to request this work order? This action cannot be undone.'}
+          : 'Are you sure you want to request this work order? requested work order cannot be changed. This action cannot be undone.'}
         confirmLabel={allNonFirmware ? 'Complete Work Order' : 'Request'}
         loading={finalizing}
         confirmVariant="primary"

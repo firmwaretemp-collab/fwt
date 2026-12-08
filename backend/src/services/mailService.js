@@ -2,7 +2,7 @@ const emailService = require('./emailService');
 
 const isConfigured = () => Boolean(
   emailService.isConfigured?.()
-  && process.env.GMAIL_REFRESH_TOKEN
+  && emailService.hasRefreshToken?.()
 );
 
 const escapeHtml = (value) =>

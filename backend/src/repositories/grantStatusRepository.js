@@ -4,11 +4,25 @@ const { findById } = require('./workOrderRepository');
 
 const assignCoder = async (workOrderId, coderId) => {
   const result = await pool.query(
-    `UPDATE work_orders
+    `UPDATE work_orders AS target
      SET assigned_coder_id = $2,
      assigned_at = CASE WHEN $2::int IS NULL THEN NULL ELSE NOW() END,
+     timeline_start_at = CASE
+       WHEN $2::int IS NULL THEN target.timeline_start_at
+       WHEN target.assigned_coder_id IS DISTINCT FROM $2::int THEN (
+         SELECT GREATEST(
+           NOW(),
+           COALESCE(MAX(queued.estimated_completion_date::timestamp), NOW())
+         )
+         FROM work_orders queued
+         WHERE queued.assigned_coder_id = $2::int
+           AND queued.id <> target.id
+           AND queued.status IN ('ANALYZED', 'FINALIZED', 'PRODUCTION', 'READY_TO_CLOSE')
+       )
+       ELSE COALESCE(target.timeline_start_at, target.assigned_at, target.created_at)
+     END,
      updated_at = NOW()
-     WHERE id = $1
+     WHERE target.id = $1
      RETURNING *`,
     [workOrderId, coderId]
   );

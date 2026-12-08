@@ -23,6 +23,15 @@ CREATE TABLE IF NOT EXISTS user_roles (
     PRIMARY KEY (user_id, role_id)
 );
 
+-- Encrypted credentials for external integrations (encryption key is stored outside the database).
+CREATE TABLE IF NOT EXISTS integration_secrets (
+  name        TEXT PRIMARY KEY,
+  ciphertext  TEXT NOT NULL,
+  iv          TEXT NOT NULL,
+  auth_tag    TEXT NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 --MASTER DATA
 CREATE TABLE IF NOT EXISTS complexity_levels (
     id                    SERIAL PRIMARY KEY,
@@ -353,6 +362,7 @@ CREATE TABLE IF NOT EXISTS work_order_comments (
 );
 
 ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMPTZ;
+ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS timeline_start_at TIMESTAMPTZ;
 ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS estimated_completion_date DATE;
 ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS completion_email_sent_at TIMESTAMPTZ;
 
@@ -390,6 +400,14 @@ CREATE TABLE IF NOT EXISTS email_import_control (
 INSERT INTO email_import_control (id, last_started_at)
 VALUES (1, NULL)
 ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS integration_secrets (
+  name        TEXT PRIMARY KEY,
+  ciphertext  TEXT NOT NULL,
+  iv          TEXT NOT NULL,
+  auth_tag    TEXT NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 -- backfill from the durable assignment audit row (guarded: never overwrites a real value)
 UPDATE work_orders wo

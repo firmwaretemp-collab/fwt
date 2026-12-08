@@ -4,6 +4,15 @@ const { importFromGmail } = require('../services/emailImportService');
 
 let running = false;
 
+const formatWib = (value) => value
+  ? `${new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      dateStyle: 'short',
+      timeStyle: 'medium',
+      hour12: false,
+    }).format(new Date(value))} WIB`
+  : null;
+
 const runImport = async (source = 'cron') => {
   if (running) {
     console.warn('[GMAIL IMPORT] local run skipped: previous run still active', {
@@ -23,7 +32,7 @@ const runImport = async (source = 'cron') => {
         pid: process.pid,
         reason: result.reason,
         retryAfterSeconds: result.retry_after_seconds,
-        lastStartedAt: result.last_started_at,
+        lastStartedAt: formatWib(result.last_started_at),
       });
       return;
     }

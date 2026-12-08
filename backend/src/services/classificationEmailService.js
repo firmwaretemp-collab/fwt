@@ -9,7 +9,7 @@ const sendClassificationComplete = async (workOrderId, queueContext = {}, { befo
     ...queueContext,
     hasClientId: Boolean(process.env.GOOGLE_CLIENT_ID),
     hasClientSecret: Boolean(process.env.GOOGLE_CLIENT_SECRET),
-    hasRefreshToken: Boolean(process.env.GMAIL_REFRESH_TOKEN),
+    hasRefreshToken: Boolean(emailService.hasRefreshToken?.()),
     hasSendScope: String(process.env.GMAIL_OAUTH_SCOPES || '')
       .split(/\s+/)
       .includes('https://www.googleapis.com/auth/gmail.send'),
@@ -20,7 +20,7 @@ const sendClassificationComplete = async (workOrderId, queueContext = {}, { befo
     return false;
   }
 
-  if (!emailService.isConfigured?.()) {
+  if (!emailService.isConnected?.()) {
     console.warn('[CLASSIFICATION EMAIL] skipped: OAuth client not configured', { ...queueContext, workOrderId });
     return false;
   }

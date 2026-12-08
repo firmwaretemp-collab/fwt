@@ -90,7 +90,7 @@ const findEngineerWorkload = async () => {
     active_wo AS (
       SELECT wo.id, wo.wo_number, wo.title, wo.customer, wo.status,
              wo.assigned_coder_id,
-             COALESCE(wo.assigned_at, wo.created_at) AS raw_started_at,
+             COALESCE(wo.timeline_start_at, wo.assigned_at, wo.created_at) AS timeline_start_at,
              wo.estimated_completion_date,
              COUNT(woi.id)::int AS item_count,
              COUNT(*) FILTER (WHERE c.status = 'CODER_REVIEW')::int AS open_count,
@@ -102,40 +102,17 @@ const findEngineerWorkload = async () => {
       WHERE wo.assigned_coder_id IS NOT NULL
         AND wo.status IN ('ANALYZED', 'FINALIZED', 'PRODUCTION')
       GROUP BY wo.id
-    ),
-    sequenced_wo AS (
-      SELECT w.*,
-             ROW_NUMBER() OVER (
-               PARTITION BY w.assigned_coder_id
-               ORDER BY w.raw_started_at ASC, w.id ASC
-             ) AS work_order_sequence,
-             LAG(w.estimated_completion_date) OVER (
-               PARTITION BY w.assigned_coder_id
-               ORDER BY w.raw_started_at ASC, w.id ASC
-             ) AS previous_completion_date
-      FROM active_wo w
-    ),
-    timeline_wo AS (
-      SELECT w.*,
-             CASE
-               WHEN w.work_order_sequence = 1 THEN w.raw_started_at
-               ELSE GREATEST(
-                 COALESCE(w.previous_completion_date::timestamp, w.raw_started_at),
-                 w.raw_started_at
-               )
-             END AS timeline_start_at
-      FROM sequenced_wo w
     )
     SELECT c.id AS coder_id, c.full_name,
-           w.id AS wo_id, w.wo_number, w.title, w.customer, w.status,
-           w.timeline_start_at AS timeline_start_at,
-           w.timeline_start_at AS started_at,
-           COALESCE(w.estimated_completion_date::timestamp, NOW()) AS ended_at,
-           w.estimated_completion_date,
-           w.total_hours, w.item_count, w.open_count
+       w.id AS wo_id, w.wo_number, w.title, w.customer, w.status,
+       w.timeline_start_at,
+       w.timeline_start_at AS started_at,
+       COALESCE(w.estimated_completion_date::timestamp, NOW()) AS ended_at,
+       w.estimated_completion_date,
+       w.total_hours, w.item_count, w.open_count
     FROM coders c
-    LEFT JOIN timeline_wo w ON w.assigned_coder_id = c.id
-    ORDER BY c.full_name, w.timeline_start_at
+    LEFT JOIN active_wo w ON w.assigned_coder_id = c.id
+    ORDER BY c.full_name, w.timeline_start_at;
   `);
   return result.rows;
 };

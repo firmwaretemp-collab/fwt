@@ -13,6 +13,7 @@ export default function WOStatusAccess({
   openCompleteConfirm, 
   reviewedItems, 
   allNonFirmware,
+  requestWorkOrderDisabledReason,
   completeAllLabel, 
   countOpenItem, 
   openTaskCount,
@@ -50,7 +51,14 @@ export default function WOStatusAccess({
         ) && (
           <div className="flex gap-8">
             {(isAdmin || isOwner) && wo.status === 'ANALYZED' && (
-              <button className="btn" onClick={openFinalizeConfirm} disabled={finalizing || countOpenItem > 0} title={countOpenItem > 0 ? `${countOpenItem} item(s) awaiting coder review` : undefined}>
+              <button
+                className="btn"
+                onClick={openFinalizeConfirm}
+                disabled={finalizing || countOpenItem > 0 || (!allNonFirmware && Boolean(requestWorkOrderDisabledReason))}
+                title={countOpenItem > 0
+                  ? `${countOpenItem} item(s) awaiting coder review`
+                  : (!allNonFirmware ? requestWorkOrderDisabledReason : undefined)}
+              >
                 {finalizing
                   ? (allNonFirmware ? 'Completing...' : 'Finalizing...')
                   : reviewedItems}
