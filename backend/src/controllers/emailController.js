@@ -3,6 +3,16 @@ const emailImportService = require('../services/emailImportService');
 
 const start = (req, res) => res.redirect(emailService.getAuthUrl());
 
+const authorizationUrl = (req, res, next) => {
+  try {
+    res.json({
+      success: true,
+      message: 'OAuth authorization URL generated',
+      data: { url: emailService.getAuthUrl() },
+    });
+  } catch (err) { next(err); }
+};
+
 const callback = async (req, res, next) => {
   try {
     await emailService.handleCallback(req.query.code, req.query.state);
@@ -55,4 +65,4 @@ const importEmails = async (req, res, next) => {
   }
 };
 
-module.exports = { start, callback, list, get, importEmails };
+module.exports = { start, authorizationUrl, callback, list, get, importEmails };

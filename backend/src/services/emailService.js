@@ -65,6 +65,8 @@ const sendMail = async ({ to, subject, text = '', html = '' }) => {
 };
 
 const handleCallback = async (code, state) => {
+  if (!code) throw new ApiError(400, 'Google OAuth authorization code is missing. Start the Gmail connection again.');
+  if (!state) throw new ApiError(400, 'OAuth state is missing. Start Gmail connection from the Email Import page; do not open the callback URL directly.');
   try {
     if (jwt.verify(state, process.env.JWT_SECRET).purpose !== 'gmail-oauth') throw new Error();
   } catch {

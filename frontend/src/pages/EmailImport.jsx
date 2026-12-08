@@ -3,8 +3,23 @@ import api from '../api/client';
 
 export default function EmailImport() {
   const [loading, setLoading] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+
+  const connectGmail = async () => {
+    setConnecting(true);
+    setError('');
+    try {
+      const response = await api.get('/email/oauth/url');
+      const url = response.data?.data?.url;
+      if (!url) throw new Error('Authorization URL was not returned');
+      window.location.assign(url);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Gmail connection could not be started');
+      setConnecting(false);
+    }
+  };
 
   const runImport = async () => {
     setLoading(true);
@@ -24,9 +39,14 @@ export default function EmailImport() {
   return (
     <div className="panel">
       <h2>Import WO dari Gmail</h2>
-      <button className="btn" onClick={runImport} disabled={loading}>
-        {loading ? 'Memproses...' : 'Import email'}
-      </button>
+      <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn btn-secondary" onClick={connectGmail} disabled={connecting}>
+          {connecting ? 'Menghubungkan...' : 'Connect / Reconnect Gmail'}
+        </button>
+        <button className="btn" onClick={runImport} disabled={loading}>
+          {loading ? 'Memproses...' : 'Import email'}
+        </button>
+      </div>
 
       {error && <div className="alert alert-error" role="alert">{error}</div>}
 
