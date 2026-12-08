@@ -8,6 +8,7 @@ const workOrderRepository = require('../repositories/workOrderRepository');
 
 const DEFAULT_QUERY = 'has:attachment {filename:pdf filename:docx} newer_than:1d';
 const WO_FILENAME = /^WO(\d+).*\.((pdf)|(docx))$/i;
+const SUBJECT_WO = /\bWO(\d+)\b/i;
 
 const extractEmailAddress = (header = '') => {
   const match = String(header).match(/<([^>]+)>/);
@@ -58,6 +59,7 @@ const runImportFromGmail = async ({
   });
   const result = { imported: [], skipped: [], failed: [] };
   const retryMessageIds = new Set();
+  
 
   for (const message of messages) {
     const messageId = message.id;
@@ -65,12 +67,20 @@ const runImportFromGmail = async ({
     // Gate level email: pengirim harus user terdaftar + PM.
     let sender;
     try {
+      const subjectMatch = String(message.subject || '').match(SUBJECT_WO);
+      if(!subjectMatch) {
+        result.skipped.push({
+          message_id: messageId, reason: 'subject tidak memenuhi format Work Order dengan benar',
+        });
+        continue;
+      }
+      
       const senderEmail = extractEmailAddress(message.from);
       if (!senderEmail) throw new Error('Alamat pengirim tidak valid');
 
       sender = await userRepository.findUserActiveWithEmailId(senderEmail);
       if (!sender) {
-        retryMessageIds.add(messageId);
+        // retryMessageIds.add(messageId);
         result.skipped.push({ message_id: messageId, from: senderEmail, reason: 'User is not registered/inactive' });
         continue;
       }
