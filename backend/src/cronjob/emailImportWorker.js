@@ -51,7 +51,7 @@ const runImport = async (source = 'cron') => {
 
 // One startup check plus one scheduled import every five minutes; PostgreSQL enforces global cooldown.
 runImport('startup');
-cron.schedule('*/5 * * * *', () => runImport('cron'));
+cron.schedule('*/2 * * * *', () => runImport('cron'));
 console.log('[GMAIL IMPORT] worker started', {
   at: new Date().toISOString(),
   pid: process.pid,
