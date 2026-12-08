@@ -8,7 +8,6 @@ const workOrderRepository = require('../repositories/workOrderRepository');
 
 const DEFAULT_QUERY = 'has:attachment {filename:pdf filename:docx} newer_than:1d';
 const WO_FILENAME = /^WO(\d+).*\.((pdf)|(docx))$/i;
-const SUBJECT_WO = /\bWO(\d+)\b/i;
 
 const extractEmailAddress = (header = '') => {
   const match = String(header).match(/<([^>]+)>/);
@@ -65,13 +64,6 @@ const runImportFromGmail = async ({
     const messageId = message.id;
     let sender;
     try {
-      const subjectMatch = String(message.subject || '').match(SUBJECT_WO);
-      if(!subjectMatch) {
-        result.skipped.push({
-          message_id: messageId, reason: 'subject tidak memenuhi format Work Order dengan benar',
-        });
-        continue;
-      }
       const senderEmail = extractEmailAddress(message.from);
       if (!senderEmail) throw new Error('Alamat pengirim tidak valid');
 
