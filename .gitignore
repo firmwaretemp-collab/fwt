@@ -4,4 +4,5 @@ frontend/dist/
 backend/.env
 backend/.env.docker
 backend/.env.staging
+.env.staging
 *.log
