@@ -1,8 +1,9 @@
 node_modules
 npm-debug.log
 .env
-.env.example
+.env.docker
 uploads
+tests/evaluation
 coverage
 .git
 .gitignore
