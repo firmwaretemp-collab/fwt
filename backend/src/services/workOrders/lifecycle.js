@@ -68,7 +68,6 @@ const buildSummary = (results) => {
   const firmwareItems = results.filter((r) => r.fw_related === true).length;
   const nonFirmwareItems = results.filter((r) => r.fw_related === false).length;
   const waitingReview = results.filter((r) => r.status === 'CODER_REVIEW').length;
-  // ponytail: sum every item's official hours. The callback must add to the accumulator;
   const totalEstimatedHours = results.reduce((max, r) => Math.max(max, r.estimated_hours || 0), 0);
 
   return {

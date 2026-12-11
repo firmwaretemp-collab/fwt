@@ -95,10 +95,6 @@ const updateUser = async ({ actorId, id, body, ip_address }) => {
     }
   }
 
-  // Second active admin is the safety net for a forgotten password: never let the system
-  // drop to zero usable ADMINs, whether by deactivating one or by taking its ADMIN role away.
-  // ponytail: read-then-write without a lock; two admins demoting each other in the same
-  // instant can still race to zero. Serialize if that ever matters.
   const losesAdmin = existing.is_active
     && Array.isArray(existing.roles) && existing.roles.includes('ADMIN')
     && (body.is_active === false || (Array.isArray(body.roles) && !body.roles.includes('ADMIN')));

@@ -316,8 +316,6 @@ const reviseWithGroups = async ({ id, customer, groups, items, revision }) => {
       throw new ApiError(404, 'Work order not found');
     }
 
-    // ponytail: status gate lives under the row lock so two concurrent uploads
-    // can't both rewrite a finalized WO. Same WO number always overwrites.
     const current = locked.rows[0];
     if (revision <= Number(current.revision)) {
       const { ApiError } = require('../middleware/errorHandler');

@@ -9,9 +9,6 @@ const { ApiError } = require('../../middleware/errorHandler');
 const { capitalizeWords } = require('../../utils/textUtils');
 const { assertCanEditWorkOrder, assertNotFinalized } = require('./guards');
 
-// ponytail: numbering is WO-scoped; a WO holds one model and its SNs, items are not per-SN.
-// ponytail: legacy rows carry an i-prefix (i1, i3), so digits anywhere in the string count
-// toward max. New items use plain numbers (1, 2, ... 10); sorting is lexicographic.
 const generateItemNumber = async (work_order_id) => {
   const numbers = await workOrderRepository.findItemNumbersByWorkOrderId(work_order_id);
   let max = 0;

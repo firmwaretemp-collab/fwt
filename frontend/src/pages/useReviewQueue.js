@@ -49,7 +49,6 @@ export default function useReviewQueue() {
       });
       setItems((current) => {
         const remaining = current.filter((currentItem) => currentItem.item_id !== item.item_id);
-        // ponytail: reviewed page fully drained on page > 1 → step back one page (cheap guard, no refetch needed)
         if (remaining.length === 0 && page > 1) setPage(page - 1);
         return remaining;
       });

@@ -67,7 +67,6 @@ const findAll = async ({ page = 1, limit = 50, search, action, userId, workOrder
      LIMIT ${limitPh} OFFSET ${offsetPh}`,
     params
   );
-  // ponytail: COUNT(*) OVER() forces a full scan+sort to compute total (~115ms @ 50k rows).
   // If audit_trail outgrows the purge cycle, split into indexed page-fetch + separate COUNT(*).
   let total = result.rows.length ? result.rows[0].total : 0;
   if (!result.rows.length) {

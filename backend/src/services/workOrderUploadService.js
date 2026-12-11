@@ -25,7 +25,6 @@ const parsePdfBuffer = (buffer) => new Promise((resolve, reject) => {
   parser.parseBuffer(buffer);
 });
 
-// ponytail: real forms split a label across glyph runs ("Wo" + "rk Order Number")
 const MERGE_GAP_X = 1.5;
 
 const mergeAdjacentCells = (cells) => {
