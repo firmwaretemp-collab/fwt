@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
-const { google } = require('googleapis');
+const { gmail } = require('@googleapis/gmail');
+const { OAuth2Client } = require('google-auth-library');
 const crypto = require('crypto');
 const { ApiError } = require('../middleware/errorHandler');
 const integrationSecretRepository = require('../repositories/integrationTemp');
@@ -64,11 +65,11 @@ const initialize = async () => {
 const hasRefreshToken = () => Boolean(refreshToken);
 const isConnected = () => isConfigured() && hasRefreshToken();
 
-const newAuth = () => new google.auth.OAuth2(
-  process.env.GOOGLE_CLIENT_ID,
-  process.env.GOOGLE_CLIENT_SECRET,
-  process.env.GOOGLE_REDIRECT_URI
-);
+const newAuth = () => new OAuth2Client({
+  clientId: process.env.GOOGLE_CLIENT_ID,
+  clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  redirectUri: process.env.GOOGLE_REDIRECT_URI,
+});
 
 const getAuthUrl = () => {
   if (!isConfigured()) throw new ApiError(503, 'Google OAuth is not configured');
@@ -141,7 +142,7 @@ const client = () => {
   if (!isConnected()) throw new ApiError(503, 'Gmail is not connected');
   const auth = newAuth();
   auth.setCredentials({ refresh_token: refreshToken });
-  return google.gmail({ version: 'v1', auth });
+  return gmail({ version: 'v1', auth });
 };
 
 const decode = (data) => Buffer.from(data, 'base64url').toString('utf8');

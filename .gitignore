@@ -1,8 +1,7 @@
 backend/node_modules/
 frontend/node_modules/
 frontend/dist/
-backend/.env
-backend/.env.docker
-backend/.env.staging
-.env.staging
+.env
+.env.*
+!.env.example
 *.log
