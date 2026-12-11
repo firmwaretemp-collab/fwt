@@ -12,7 +12,7 @@ const pool = new Pool({
 
 (async () => {
   const it = await pool.query(
-    `SELECT woi.id, woi.documentation_readiness FROM work_order_items woi
+    `SELECT woi.id, FROM work_order_items woi
      JOIN work_orders wo ON wo.id = woi.work_order_id
      WHERE wo.wo_number LIKE 'WO-TEST-DOC%' ORDER BY woi.id DESC LIMIT 1`
   );

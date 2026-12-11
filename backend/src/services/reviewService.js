@@ -51,7 +51,6 @@ const reviewItem = async (itemId, { complexity_level_id, notes, keywords, semant
     reviewed_by: user_id,
     input_hash: inputHash({
       title: item.title,
-      documentation_readiness: item.documentation_readiness ?? null,
     }),
     kb_version: await kbRepository.getCorpusVersion(),
     assist_response: assistResponse,

@@ -8,6 +8,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d firmware_custom"]
       interval: 5s
@@ -36,6 +37,7 @@ services:
       SEMANTIC_MAX_ROWS: ${SEMANTIC_MAX_ROWS:-100000}
       EMBED_MODEL: ${EMBED_MODEL:-Xenova/bge-small-en-v1.5}
       EMBED_TIMEOUT_MS: ${EMBED_TIMEOUT_MS:-30000}
+      EMBED_CACHE_DIR: ${EMBED_CACHE_DIR:-/app/.cache/transformers}
 
       APP_LOGIN_URL: ${APP_LOGIN_URL:-http://localhost:8081/login}
       APP_RESET_URL: ${APP_RESET_URL:-http://localhost:8081/reset-password}
@@ -46,6 +48,8 @@ services:
       GMAIL_OAUTH_SCOPES: ${GMAIL_OAUTH_SCOPES:-https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send}
       GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}
       GMAIL_TOKEN_ENCRYPTION_KEY: ${GMAIL_TOKEN_ENCRYPTION_KEY:-}
+    volumes:
+      - backend_semantic_cache:/app/.cache/transformers
     depends_on:
       postgres:
         condition: service_healthy
@@ -69,3 +73,4 @@ services:
       - postgres
 volumes:
   postgres_data:
+  backend_semantic_cache:

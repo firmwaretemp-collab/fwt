@@ -195,7 +195,7 @@ const correctReviewedClassification = async ({ work_order_item_id, reviewed_by, 
 
     const itemResult = await client.query(
       `SELECT woi.id, woi.work_order_id, woi.item_number, woi.title,
-              woi.documentation_readiness, wo.wo_number, wo.status AS work_order_status
+             wo.wo_number, wo.status AS work_order_status
        FROM work_order_items woi
        JOIN work_orders wo ON wo.id = woi.work_order_id
        WHERE woi.id = $1
@@ -247,21 +247,18 @@ const correctReviewedClassification = async ({ work_order_item_id, reviewed_by, 
               cl.peer_review_fixing_h, cl.bench_testing_h, cl.unit_testing_h, cl.total_hours,
               CASE
                 WHEN cl.code = 'L0' THEN 0
-                WHEN $2 = 'MISSING' THEN COALESCE((
-                  SELECT v.verification_mh FROM verification_levels v
-                  WHERE v.code = 'V3' AND v.is_active = TRUE ORDER BY v.id LIMIT 1
-                ), 0)
                 ELSE COALESCE((
-                  SELECT v.verification_mh
-                  FROM complexity_verification_map m
-                  JOIN verification_levels v ON v.id = m.verification_level_id
-                  WHERE m.complexity_level_id = cl.id AND v.is_active = TRUE
-                  ORDER BY v.id LIMIT 1
-                ), 0)
-              END AS verification_mh
+                SELECT v.verification_mh
+                FROM complexity_verification_map m
+                JOIN verification_levels v ON v.id = m.verification_level_id
+                WHERE m.complexity_level_id = cl.id
+                  AND v.is_active = TRUE
+                ORDER BY v.id
+                LIMIT 1
+              ), 0) END AS verification_mh
        FROM complexity_levels cl
        WHERE cl.id = $1 AND cl.is_active = TRUE`,
-      [level.id, item.documentation_readiness]
+      [level.id]
     );
     const estimate = estimationResult.rows[0];
     const previous = {
@@ -357,7 +354,7 @@ const correctReviewedClassification = async ({ work_order_item_id, reviewed_by, 
       if (fwRelated) {
         const task = await client.query(
           `INSERT INTO production_tasks (task_code, work_order_id, work_order_item_id, title)
-           VALUES ($1, $2, $3, $4, $5)
+           VALUES ($1, $2, $3, $4)
            ON CONFLICT (work_order_item_id)
            DO UPDATE SET title = EXCLUDED.title, updated_at = NOW()
            RETURNING id`,

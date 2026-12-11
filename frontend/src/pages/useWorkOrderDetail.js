@@ -7,7 +7,7 @@ import useWOAnalysis from '../hooks/work-order/useWOAnalysis';
 import useWOModelSerial from '../hooks/work-order/useWOModelSerial';
 import useWOProductionNotes from '../hooks/work-order/useWOProductionNotes';
 
-const emptyItemForm = { title: '', quantity: 1, documentation_readiness: '' };
+const emptyItemForm = { title: '', quantity: 1 };
 
 export default function useWorkOrderDetail() {
   const { id } = useParams();
@@ -150,7 +150,6 @@ export default function useWorkOrderDetail() {
         ...itemForm,
         title: capitalizeWords(itemForm.title),
         quantity: parseInt(itemForm.quantity, 10) || 1,
-        documentation_readiness: itemForm.documentation_readiness || null,
         });
       setItemForm(emptyItemForm);      
       setAnalysis(null);
@@ -168,7 +167,6 @@ export default function useWorkOrderDetail() {
     setItemForm({
       title: item.title,
       quantity: item.quantity,
-      documentation_readiness: item.documentation_readiness || '',
     });
   };
 
@@ -179,7 +177,6 @@ export default function useWorkOrderDetail() {
       await api.put(`/work-orders/items/${editingItemId}`, {
         title: capitalizeWords(itemForm.title),
         quantity: parseInt(itemForm.quantity, 10) || 1,
-        documentation_readiness: itemForm.documentation_readiness || null,
       });
       setEditingItemId(null);
       setItemForm(emptyItemForm);

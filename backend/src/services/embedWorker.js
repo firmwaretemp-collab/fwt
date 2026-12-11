@@ -9,7 +9,11 @@ const loadModel = () => {
   if (extractor) return Promise.resolve(extractor);
   if (!loading) {
     loading = (async () => {
-      const { pipeline } = require('@xenova/transformers');
+      const { pipeline, env } = require('@xenova/transformers');
+      env.cacheDir =
+        process.env.EMBED_CACHE_DIR ||
+        '/app/.cache/transformers';
+      env.allowRemoteModels = true;
       extractor = await pipeline('feature-extraction', MODEL_ID, { quantized: true });
       const warmup = await extractor(['warmup'], { pooling: 'mean', normalize: true });
       warmup.tolist();

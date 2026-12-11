@@ -3,13 +3,8 @@ const woItemRepository = require('../repositories/woItemRepository');
 
 const READINESS_MISSING = 'MISSING';
 
-const resolveVerification = async (complexityLevelId, readiness, levelCode) => {
-  if (!complexityLevelId) return null;
-  // L0 (non-firmware) never carries verification effort, even when docs are missing
-  if (levelCode === 'L0') return null;
-  if (readiness === READINESS_MISSING) {
-    return estimationRepository.findVerificationByCode('V3');
-  }
+const resolveVerification = async (complexityLevelId, levelCode) => {
+  if (!complexityLevelId || levelCode === 'L0') return null;
   return estimationRepository.findVerificationByComplexityId(complexityLevelId);
 };
 
@@ -24,7 +19,7 @@ const createOrUpdateEstimation = async ({ work_order_item_id, complexity_level_i
     throw new Error(`Complexity level ${complexity_level_id} not found or inactive`);
   }
   const item = await woItemRepository.findItemById(work_order_item_id);
-  const verification = await resolveVerification(level.id, item ? item.documentation_readiness : null, level.code);
+  const verification = await resolveVerification(level.id, level.code);
 
   const verificationMh = verification ? Number(verification.verification_mh) : 0;
   const otherMh = Number(level.total_hours);
@@ -53,4 +48,4 @@ const createOrUpdateEstimation = async ({ work_order_item_id, complexity_level_i
   };
 };
 
-module.exports = { createOrUpdateEstimation, resolveVerification, READINESS_MISSING };
+module.exports = { createOrUpdateEstimation, resolveVerification };

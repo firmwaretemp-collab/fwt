@@ -8,7 +8,6 @@ const { decideBest, labelForTier } = require('../services/decider');
 const inputHash = (item) => {
   const parts = [
     normalize(item.title || ''),
-    item.documentation_readiness || '',
   ];
   return crypto.createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 64);
 };
