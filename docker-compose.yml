@@ -42,12 +42,15 @@ services:
       APP_LOGIN_URL: ${APP_LOGIN_URL:-http://localhost:8081/login}
       APP_RESET_URL: ${APP_RESET_URL:-http://localhost:8081/reset-password}
 
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
-      GMAIL_OAUTH_SCOPES: ${GMAIL_OAUTH_SCOPES:-https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send}
-      GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}
-      GMAIL_TOKEN_ENCRYPTION_KEY: ${GMAIL_TOKEN_ENCRYPTION_KEY:-}
+      
+      MS_TENANT_ID: ${MS_TENANT_ID:-}
+      MS_CLIENT_ID: ${MS_CLIENT_ID:-}
+      MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
+      MS_MAILBOX: ${MS_MAILBOX:-}
+      MS_GRAPH_SCOPES: ${MS_GRAPH_SCOPES:-https://graph.microsoft.com/.default}
+      MS_REDIRECT_URI: ${MS_REDIRECT_URI:-http://localhost:8081/api/email/oauth/callback}
+      EMAIL_TOKEN_ENCRYPTION_KEY: ${EMAIL_TOKEN_ENCRYPTION_KEY:-}
+      EMAIL_REFRESH_TOKEN: ${EMAIL_REFRESH_TOKEN:-}
     volumes:
       - backend_semantic_cache:/app/.cache/transformers
     depends_on:

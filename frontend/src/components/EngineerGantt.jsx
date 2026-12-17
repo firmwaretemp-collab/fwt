@@ -24,7 +24,7 @@ function GanttTooltip({ active, payload }) {
   if (!wo) return null;
   return (
     <div className="chart-tip">
-      <div className="chart-tip-title">{wo.customer || '-'}</div>
+      <div className="chart-tip-title">{wo.wo_number || '-'} - {wo.customer || '-'}</div>
       <div>{formatFull(wo.timeline_start_at || wo.started_at)} → {formatFull(wo.estimated_completion_date || wo.ended_at)}</div>
     </div>
   );

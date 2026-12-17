@@ -1,23 +1,28 @@
 const emailService = require('../services/emailService');
 const emailImportService = require('../services/emailImportService');
 
-const start = (req, res) => res.redirect(emailService.getAuthUrl());
-
-const authorizationUrl = (req, res, next) => {
-  try {
-    res.json({
-      success: true,
-      message: 'OAuth authorization URL generated',
-      data: { url: emailService.getAuthUrl() },
-    });
-  } catch (err) { next(err); }
+const start = async (req, res) => {
+  res.status(410).json({
+    success: false,
+    message: 'User OAuth is disabled. Microsoft Graph uses application credentials.',
+    data: null,
+  });
 };
 
-const callback = async (req, res, next) => {
-  try {
-    await emailService.handleCallback(req.query.code, req.query.state);
-    res.send('<p>Gmail connected. You can close this tab.</p>');
-  } catch (err) { next(err); }
+const authorizationUrl = async (req, res) => {
+  res.status(410).json({
+    success: false,
+    message: 'User OAuth is disabled. Microsoft Graph uses application credentials.',
+    data: null,
+  });
+};
+
+const callback = async (req, res) => {
+  res.status(410).json({
+    success: false,
+    message: 'OAuth callback is disabled. Microsoft Graph uses application credentials.',
+    data: null,
+  });
 };
 
 const list = async (req, res, next) => {
@@ -36,7 +41,7 @@ const get = async (req, res, next) => {
 
 const importEmails = async (req, res, next) => {
   try {
-    const data = await emailImportService.importFromGmail({
+    const data = await emailImportService.importFromGraph({
       max: req.body?.max || 20,
       user: req.user,
       ip_address: req.ip,
@@ -48,8 +53,8 @@ const importEmails = async (req, res, next) => {
       return res.status(429).json({
         success: false,
         message: data.reason === 'already_running'
-          ? 'A Gmail import is already running; try again shortly'
-          : 'Gmail import is cooling down; try again later',
+          ? 'A Microsoft Graph import is already running; try again shortly'
+          : 'Microsoft Graph import is cooling down; try again later',
         data,
         errors: [],
       });
@@ -57,12 +62,20 @@ const importEmails = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'Gmail import completed',
+      message: 'Microsoft Graph import completed',
       data,
     });
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 };
 
-module.exports = { start, authorizationUrl, callback, list, get, importEmails };
+const status = async (req, res, next) => {
+  try {
+    res.json({
+      success: true,
+      message: 'Microsoft Graph status retrieved',
+      data: await emailService.getStatus(),
+    });
+  } catch (err) { next(err); }
+};
+
+module.exports = { start, authorizationUrl, callback, list, get, importEmails, status };

@@ -1,6 +1,6 @@
 require('dotenv').config();
 const cron = require('node-cron');
-const { importFromGmail } = require('../services/emailImportService');
+const { importFromGraph } = require('../services/emailImportService');
 
 let running = false;
 
@@ -15,7 +15,7 @@ const formatWib = (value) => value
 
 const runImport = async (source = 'cron') => {
   if (running) {
-    console.warn('[GMAIL IMPORT] local run skipped: previous run still active', {
+    console.warn('[MICROSOFT GRAPH IMPORT] local run skipped: previous run still active', {
       source,
       pid: process.pid,
     });
@@ -25,9 +25,9 @@ const runImport = async (source = 'cron') => {
   running = true;
   const startedAt = new Date().toISOString();
   try {
-    const result = await importFromGmail({ max: 20, source });
+    const result = await importFromGraph({ max: 20, source });
     if (result.limited) {
-      console.log('[GMAIL IMPORT] run skipped by global limiter', {
+      console.log('[MICROSOFT GRAPH IMPORT] run skipped by global limiter', {
         source,
         pid: process.pid,
         reason: result.reason,
@@ -37,7 +37,7 @@ const runImport = async (source = 'cron') => {
       return;
     }
 
-    console.log('[GMAIL IMPORT] run completed', {
+    console.log('[MICROSOFT GRAPH IMPORT] run completed', {
       source,
       pid: process.pid,
       startedAt,
@@ -47,7 +47,7 @@ const runImport = async (source = 'cron') => {
       failed: result.failed_count,
     });
   } catch (error) {
-    console.error('[GMAIL IMPORT] run failed', {
+    console.error('[MICROSOFT GRAPH IMPORT] run failed', {
       source,
       pid: process.pid,
       startedAt,
@@ -61,7 +61,7 @@ const runImport = async (source = 'cron') => {
 // One startup check plus one scheduled import every five minutes; PostgreSQL enforces global cooldown.
 runImport('startup');
 cron.schedule('*/2 * * * *', () => runImport('cron'));
-console.log('[GMAIL IMPORT] worker started', {
+console.log('[MICROSOFT GRAPH IMPORT] worker started', {
   at: new Date().toISOString(),
   pid: process.pid,
   schedule: 'every 5 minutes',

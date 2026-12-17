@@ -40,7 +40,7 @@ const processDueUpdates = async ({ limit = 20 } = {}) => {
           beforeSend: async () => {
             const slot = await workOrderRepository.tryAcquireEmailSendSlot();
             if (!slot.allowed) {
-              const error = new Error('Global Gmail send limit reached');
+              const error = new Error('Global Microsoft Graph send limit reached');
               error.code = 'EMAIL_SEND_RATE_LIMITED';
               error.retryAt = slot.retryAt;
               error.limit = slot.limit;

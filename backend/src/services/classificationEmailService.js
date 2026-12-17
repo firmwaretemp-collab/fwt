@@ -7,12 +7,16 @@ const sendClassificationComplete = async (workOrderId, queueContext = {}, { befo
   console.log('[CLASSIFICATION EMAIL] attempt started', { ...queueContext, workOrderId });
   console.log('[classification email] config', {
     ...queueContext,
-    hasClientId: Boolean(process.env.GOOGLE_CLIENT_ID),
-    hasClientSecret: Boolean(process.env.GOOGLE_CLIENT_SECRET),
-    hasRefreshToken: Boolean(emailService.hasRefreshToken?.()),
-    hasSendScope: String(process.env.GMAIL_OAUTH_SCOPES || '')
+    hasTenantId: Boolean(process.env.MS_TENANT_ID),
+    hasClientId: Boolean(process.env.MS_CLIENT_ID),
+    hasClientSecret: Boolean(process.env.MS_CLIENT_SECRET),
+    hasMailbox: Boolean(process.env.MS_MAILBOX),
+    hasGraphConnection: Boolean(emailService.hasRefreshToken?.()),
+    hasSendScope: String(process.env.MS_GRAPH_SCOPES || '')
       .split(/\s+/)
-      .includes('https://www.googleapis.com/auth/gmail.send'),
+      .includes('Mail.Send'),
+    hasApplicationScope: String(process.env.MS_GRAPH_SCOPES || 'https://graph.microsoft.com/.default')
+      .includes('graph.microsoft.com/.default'),
   });
 
   if (typeof emailService.sendMail !== 'function') {
@@ -79,13 +83,13 @@ const sendClassificationComplete = async (workOrderId, queueContext = {}, { befo
     });
     await workOrderRepository.markCompletionEmailSent(workOrderId);
 
-    console.log('[CLASSIFICATION EMAIL] Gmail accepted message', {
+    console.log('[CLASSIFICATION EMAIL] Microsoft Graph accepted message', {
       ...queueContext,
       workOrderId,
       workOrderNumber: workOrder.wo_number,
       emailType: workOrder.completion_email_sent_at ? 'update' : 'initial',
       estimatedCompletionDate: workOrder.estimated_completion_date,
-      gmailMessageId: sent?.id || null,
+      graphMessageId: sent?.id || null,
     });
     return true;
   } catch (err) {
@@ -97,8 +101,8 @@ const sendClassificationComplete = async (workOrderId, queueContext = {}, { befo
       code: err.code,
       status: err.response?.status,
       errors: err.errors,
-      googleError: err.response?.data?.error || undefined,
-      googleErrorDescription: err.response?.data?.error_description || undefined,
+      graphError: err.response?.data?.error || undefined,
+      graphErrorDescription: err.response?.data?.error_description || undefined,
     });
     throw err;
   }

@@ -1,371 +1,255 @@
-const jwt = require('jsonwebtoken');
-const { gmail } = require('@googleapis/gmail');
-const { OAuth2Client } = require('google-auth-library');
-const crypto = require('crypto');
+const { ConfidentialClientApplication } = require('@azure/msal-node');
 const { ApiError } = require('../middleware/errorHandler');
-const integrationSecretRepository = require('../repositories/integrationTemp');
 
-// const SCOPES = (process.env.GMAIL_OAUTH_SCOPES || 'https://www.googleapis.com/auth/gmail.send')
-//   .split(/\s+/).filter(Boolean);
+const GRAPH_ROOT = 'https://graph.microsoft.com/v1.0';
 
-// const crypto = require('crypto');
-// const { ConfidentialClientApplication } = require('@azure/msal-node');
+const getScopes = () => ['https://graph.microsoft.com/.default'];
 
-// const MS_GRAPH_SCOPES = [
-//   'openid',
-//   'profile',
-//   'offline_access',
-//   'User.Read',
-//   'Mail.Read',
-//   'Mail.ReadWrite',
-//   'Mail.Send',
-// ];
+const getCenterMailbox = () =>
+  String(process.env.MS_MAILBOX || process.env.MS_CENTER_MAILBOX || '').trim();
 
-// const CACHE_KEY = 'msal_token_cache';
+const isConfigured = () => Boolean(
+  process.env.MS_TENANT_ID &&
+  (process.env.MS_CLIENT_ID || process.env.MS_CENTER_CLIENT_ID) &&
+  (process.env.MS_CLIENT_SECRET || process.env.MS_CENTER_CLIENT_SECRET) &&
+  getCenterMailbox()
+);
 
-// const isConfigured = () =>
-//   Boolean(
-//     process.env.MS_CLIENT_ID &&
-//       process.env.MS_CLIENT_SECRET &&
-//       process.env.MS_REDIRECT_URI
-//   );
+let graphClient = null;
+let initialized = false;
 
-// const getEncryptionKey = () => {
-//   const encoded = process.env.EMAIL_TOKEN_ENCRYPTION_KEY || '';
-//   const key = Buffer.from(encoded, 'base64');
-//   if (
-//     key.length !== 32 ||
-//     key.toString('base64').replace(/=+$/, '') !== encoded.replace(/=+$/, '')
-//   ) {
-//     throw new Error('EMAIL_TOKEN_ENCRYPTION_KEY must be a base64-encoded 32-byte key');
-//   }
-//   return key;
-// };
+const getClientCredentials = () => ({
+  clientId: process.env.MS_CLIENT_ID || process.env.MS_CENTER_CLIENT_ID,
+  clientSecret: process.env.MS_CLIENT_SECRET || process.env.MS_CENTER_CLIENT_SECRET,
+});
 
-// const encryptSecret = (plainText) => {
-//   const iv = crypto.randomBytes(12);
-//   const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
-//   const ciphertext = Buffer.concat([
-//     cipher.update(plainText, 'utf8'),
-//     cipher.final(),
-//   ]);
-//   return {
-//     ciphertext: ciphertext.toString('base64'),
-//     iv: iv.toString('base64'),
-//     authTag: cipher.getAuthTag().toString('base64'),
-//   };
-// };
-
-// const decryptSecret = ({ ciphertext, iv, authTag, auth_tag }) => {
-//   const tag = authTag || auth_tag;
-//   if (!tag) {
-//     throw new Error('Missing GCM authTag');
-//   }
-//   const decipher = crypto.createDecipheriv(
-//     'aes-256-gcm',
-//     getEncryptionKey(),
-//     Buffer.from(iv, 'base64')
-//   );
-//   decipher.setAuthTag(Buffer.from(tag, 'base64'));
-//   return Buffer.concat([
-//     decipher.update(Buffer.from(ciphertext, 'base64')),
-//     decipher.final(),
-//   ]).toString('utf8');
-// };
-
-// const loadSerializedCache = async () => {
-//   await integrationSecretRepository.ensureTable();
-//   const saved = await integrationSecretRepository.get(CACHE_KEY);
-//   return saved ? decryptSecret(saved) : null;
-// };
-
-// const saveSerializedCache = async (serializedCache) => {
-//   await integrationSecretRepository.ensureTable();
-//   await integrationSecretRepository.upsert(CACHE_KEY, encryptSecret(serializedCache));
-// };
-
-// const createMsalClient = (initialCacheJson = null) => {
-//   if (!isConfigured()) {
-//     throw new ApiError(503, 'Microsoft authentication is not configured');
-//   }
-
-//   const cachePlugin = {
-//     beforeCacheAccess: async (cacheContext) => {
-//       if (initialCacheJson) {
-//         cacheContext.tokenCache.deserialize(initialCacheJson);
-//       }
-//     },
-//     afterCacheAccess: async (cacheContext) => {
-//       if (cacheContext.cacheHasChanged) {
-//         await saveSerializedCache(cacheContext.tokenCache.serialize());
-//       }
-//     },
-//   };
-
-//   const tenant = process.env.MS_TENANT_ID || 'common';
-
-//   return new ConfidentialClientApplication({
-//     auth: {
-//       clientId: process.env.MS_CLIENT_ID,
-//       authority: `https://login.microsoftonline.com/${tenant}`,
-//       clientSecret: process.env.MS_CLIENT_SECRET,
-//     },
-//     cache: {
-//       cachePlugin,
-//     },
-//   });
-// };
-
-// const getAuthUrl = async (state) => {
-//   const cachedJson = await loadSerializedCache();
-//   const msalClient = createMsalClient(cachedJson);
-
-//   return msalClient.getAuthCodeUrl({
-//     scopes: MS_GRAPH_SCOPES,
-//     redirectUri: process.env.MS_REDIRECT_URI,
-//     state,
-//   });
-// };
-
-// const toBase64Url = (str) => Buffer.from(str).toString('base64url');
-
-
-const isConfigured = () => Boolean(process.env.MS_CLIENT_ID && process.env.MS_CLIENT_SECRET);
-let refreshToken = process.env.EMAIL_REFRESH_TOKEN || null;
-
-const getEncryptionKey = () => {
-  const encoded = process.env.EMAIL_TOKEN_ENCRYPTION_KEY || '';
-  const key = Buffer.from(encoded, 'base64');
-  if (key.length !== 32 || key.toString('base64').replace(/=+$/, '') !== encoded.replace(/=+$/, '')) {
-    throw new Error('EMAIL_TOKEN_ENCRYPTION_KEY must be a base64-encoded 32-byte key');
+const createMsalClient = () => {
+  if (!isConfigured()) {
+    throw new ApiError(503, 'Microsoft Graph application credentials are not configured');
   }
-  return key;
-};
-
-const encryptSecret= (token) => {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
-  const ciphertext = Buffer.concat([cipher.update(token, 'utf8'), cipher.final()]);
-  return {
-    ciphertext: ciphertext.toString('base64'),
-    iv: iv.toString('base64'),
-    authTag: cipher.getAuthTag().toString('base64'),
-  };
-};
-
-const decryptSecret = ({ ciphertext, iv, auth_tag }) => {
-  const decipher = crypto.createDecipheriv(
-    'aes-256-gcm',
-    getEncryptionKey(),
-    Buffer.from(iv, 'base64')
-  );
-  decipher.setAuthTag(Buffer.from(auth_tag, 'base64'));
-  return Buffer.concat([
-    decipher.update(Buffer.from(ciphertext, 'base64')),
-    decipher.final(),
-  ]).toString('utf8');
-};
-
-const persistRefreshToken = async (token) => {
-  await integrationSecretRepository.ensureTable();
-  await integrationSecretRepository.upsert('email_refresh_token',encryptSecret(serializedCache));
-const saved = await integrationSecretRepository.get('email_refresh_token');
-const serializedCache = saved ? decryptSecret(saved) : null;
+  const credentials = getClientCredentials();
+  return new ConfidentialClientApplication({
+    auth: {
+      clientId: credentials.clientId,
+      authority: `https://login.microsoftonline.com/${process.env.MS_TENANT_ID}`,
+      clientSecret: credentials.clientSecret,
+    },
+  });
 };
 
 const initialize = async () => {
-  await integrationSecretRepository.ensureTable();
-  const saved = await integrationSecretRepository.get('email_refresh_token');
-  if (saved) {
-    refreshToken = decryptSecret(saved);
+  if (!isConfigured()) {
+    initialized = false;
+    graphClient = null;
     return;
   }
-
-  if (refreshToken) await persistRefreshToken(refreshToken);
+  graphClient = createMsalClient();
+  initialized = true;
 };
 
-const hasRefreshToken = () => Boolean(refreshToken);
-const isConnected = () => isConfigured() && hasRefreshToken();
+const hasRefreshToken = () => initialized;
+const isConnected = () => isConfigured() && initialized;
 
-const newAuth = () => new OAuth2Client({
-  clientId: process.env.MS_CLIENT_ID,
-  clientSecret: process.env.MS_CLIENT_SECRET,
-  redirectUri: process.env.MS_REDIRECT_URI,
+const getStatus = async () => ({
+  configured: isConfigured(),
+  connected: isConfigured() && initialized,
+  centerMailbox: getCenterMailbox(),
+  readerMailboxes: [],
+  readerConfigured: false,
+  centerConfigured: isConfigured(),
 });
 
-const MS_GRAPH_SCOPES = [
-  'openid',
-  'profile',
-  'offline_access',
-  'User.Read',
-  'Mail.Read',
-  'Mail.ReadWrite',
-  'Mail.Send',
-];
-
-const getAuthUrl = () => {
-  if (!isConfigured()) throw new ApiError(503, 'Authentication is not configured');
-  return newAuth().generateAuthUrl({
-    scope: MS_GRAPH_SCOPES,
-    redirectUri: process.env.MS_REDIRECT_URI,
-    state,
-  });
+// Legacy delegated OAuth entry points are intentionally disabled for application-only operation.
+const getAuthUrl = async () => {
+  throw new ApiError(410, 'OAuth user login is disabled. Microsoft Graph uses application permissions.');
 };
 
-const toBase64Url = (str) => Buffer.from(str).toString('base64url');
+const handleCallback = async () => {
+  throw new ApiError(410, 'OAuth callback is disabled. Microsoft Graph uses application permissions.');
+};
 
-const wrapBase64 = (value) =>
-  Buffer.from(String(value || ''), 'utf8')
-    .toString('base64')
-    .match(/.{1,76}/g)
-    ?.join('\r\n') || '';
+const getAccessToken = async () => {
+  if (!initialized) await initialize();
+  if (!initialized) throw new ApiError(503, 'Microsoft Graph application is not configured');
+
+  const result = await graphClient.acquireTokenByClientCredential({ scopes: getScopes() });
+  if (!result?.accessToken) throw new ApiError(503, 'Microsoft Graph access token unavailable');
+  return result.accessToken;
+};
+
+const graphRequest = async (kind, path, { method = 'GET', body, headers = {} } = {}) => {
+  const accessToken = await getAccessToken(kind);
+  const response = await fetch(`${GRAPH_ROOT}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: 'application/json',
+      ...headers,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+
+  if (!response.ok) {
+    let detail = null;
+    try { detail = await response.json(); } catch {}
+    const message = detail?.error?.message || `Microsoft Graph returned ${response.status}`;
+    const error = new Error(message);
+    error.status = response.status;
+    error.graphCode = detail?.error?.code;
+    throw error;
+  }
+
+  if (response.status === 204 || response.status === 202) return null;
+  const contentType = response.headers.get('content-type') || '';
+  return contentType.includes('application/json') ? response.json() : response.arrayBuffer();
+};
 
 const sendMail = async ({ to, subject, text = '', html = '' }) => {
-  const gmail = client(); // requires GOOGLE_CLIENT_ID/SECRET + GMAIL_REFRESH_TOKEN
-  const boundary = `fc_${crypto.randomBytes(12).toString('hex')}`;
-  const safeTo = String(to).replace(/[\r\n]/g, '');
-  const safeSubject = `=?UTF-8?B?${Buffer.from(String(subject), 'utf8').toString('base64')}?=`;
-  const message = [
-    `To: ${safeTo}`,
-    `Subject: ${safeSubject}`,
-    'MIME-Version: 1.0',
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
-    '',
-    wrapBase64(text),
-    `--${boundary}`,
-    'Content-Type: text/html; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
-    '',
-    wrapBase64(html),
-    `--${boundary}--`,
-    '',
-  ].join('\r\n');
+  const safeTo = String(to).replace(/[\r\n]/g, '').trim();
+  const centerMailbox = getCenterMailbox();
+  if (!safeTo) throw new ApiError(400, 'Email recipient is required');
+  if (!centerMailbox) throw new ApiError(503, 'Microsoft Graph center mailbox is not configured');
 
-  const { data } = await gmail.users.messages.send({
-    userId: 'me',
-    requestBody: { raw: toBase64Url(message) },
+  await graphRequest('center', `/users/${encodeURIComponent(centerMailbox)}/sendMail`, {
+    method: 'POST',
+    body: {
+      message: {
+        subject: String(subject),
+        body: {
+          contentType: html ? 'HTML' : 'Text',
+          content: html || text,
+        },
+        toRecipients: [{ emailAddress: { address: safeTo } }],
+      },
+      saveToSentItems: true,
+    },
   });
-  return data;
+  return { id: null, provider: 'microsoft-graph', mailbox: centerMailbox };
 };
 
-const handleCallback = async (code, state) => {
-  if (!code) throw new ApiError(400, 'Google OAuth authorization code is missing. Start the Gmail connection again.');
-  if (!state) throw new ApiError(400, 'OAuth state is missing. Start Gmail connection from the Email Import page; do not open the callback URL directly.');
-  try {
-    if (jwt.verify(state, process.env.JWT_SECRET).purpose !== 'gmail-oauth') throw new Error();
-  } catch {
-    throw new ApiError(400, 'Invalid OAuth state');
+const collectMessageBody = (message) => {
+  const body = message.body || {};
+  if (String(body.contentType || '').toLowerCase() === 'html') {
+    return { text: '', html: body.content || '' };
   }
-  const { tokens } = await newAuth().getToken(code);
-  if (tokens.refresh_token) {
-    await persistRefreshToken(tokens.refresh_token);
-  } else if (!refreshToken) {
-    throw new ApiError(400, 'No refresh token returned — remove app access at myaccount.google.com/permissions and retry');
+  return { text: body.content || '', html: '' };
+};
+
+const attachmentsOf = (message) => (message.attachments || [])
+  .filter((attachment) =>
+    attachment['@odata.type'] === '#microsoft.graph.fileAttachment' || attachment.name
+  )
+  .map((attachment) => ({
+    filename: attachment.name,
+    mimeType: attachment.contentType,
+    size: attachment.size,
+    attachmentId: attachment.id,
+  }));
+
+const getEmailShape = (message, mailbox) => ({
+  id: message.id,
+  mailbox,
+  threadId: message.conversationId,
+  from: message.from?.emailAddress
+    ? `${message.from.emailAddress.name ? `${message.from.emailAddress.name} <` : ''}${message.from.emailAddress.address}${message.from.emailAddress.name ? '>' : ''}`
+    : null,
+  to: (message.toRecipients || []).map((recipient) => recipient.emailAddress?.address).filter(Boolean).join(', '),
+  subject: message.subject,
+  date: message.receivedDateTime,
+  snippet: message.bodyPreview,
+  body: collectMessageBody(message),
+  attachments: attachmentsOf(message).map((attachment) => ({ ...attachment, mailbox })),
+  categories: message.categories || [],
+});
+
+const listEmails = async ({ q = '', maxResults = 10, todayStart = '' } = {}) => {
+  const top = Math.min(Math.max(Number(maxResults) || 1, 1), 20);
+  const mailbox = getCenterMailbox();
+  if (!mailbox) throw new ApiError(503, 'MS_MAILBOX is not configured');
+
+  const filterParts = ['hasAttachments eq true'];
+  const parsedTodayStart = new Date(todayStart);
+  if (todayStart && Number.isFinite(parsedTodayStart.getTime())) {
+    filterParts.push(`receivedDateTime ge ${parsedTodayStart.toISOString()}`);
   }
-  return { configured: true };
+
+  const graphFilter = filterParts.join(' and ');
+  const path = `/users/${encodeURIComponent(mailbox)}/messages` +
+    `?$filter=${encodeURIComponent(graphFilter)}` +
+    `&$orderby=receivedDateTime%20desc&$top=${top}` +
+    '&$select=id,conversationId,from,toRecipients,subject,receivedDateTime,bodyPreview,body,categories,hasAttachments&' +
+    '$expand=attachments($select=id,name,contentType,size,isInline)';
+
+  const data = await graphRequest('center', path);
+  return (data.value || [])
+    .filter((message) => !(message.categories || []).includes('WO_IMPORTED'))
+    .map((message) => getEmailShape(message, mailbox))
+    .slice(0, top);
 };
 
-const client = () => {
-  if (!isConnected()) throw new ApiError(503, 'Gmail is not connected');
-  const auth = newAuth();
-  auth.setCredentials({ refresh_token: refreshToken });
-  return gmail({ version: 'v1', auth });
+const getEmail = async (mailboxOrId, optionalId) => {
+  const mailbox = getCenterMailbox();
+  const id = optionalId || mailboxOrId;
+  if (!mailbox || !id) throw new ApiError(400, 'Mailbox and message ID are required');
+
+  const path = `/users/${encodeURIComponent(mailbox)}/messages/${encodeURIComponent(id)}?` +
+    '$select=id,conversationId,from,toRecipients,subject,receivedDateTime,bodyPreview,body,categories,hasAttachments&' +
+    '$expand=attachments($select=id,name,contentType,size,isInline)';
+  return getEmailShape(await graphRequest('center', path), mailbox);
 };
-
-const decode = (data) => Buffer.from(data, 'base64url').toString('utf8');
-
-const collectBody = (part, out = {}) => {
-  if (!part) return out;
-  if (part.body && part.body.data) {
-    const text = decode(part.body.data);
-    if (part.mimeType === 'text/plain') out.text = out.text || text;
-    if (part.mimeType === 'text/html') out.html = out.html || text;
-  }
-  (part.parts || []).forEach((p) => collectBody(p, out));
-  return out;
-};
-
-const headersOf = (message) =>
-  Object.fromEntries((message.payload.headers || []).map((h) => [h.name.toLowerCase(), h.value]));
-
-//gate ambil 5 terbaru
-const listEmails = async ({ q = '', maxResults = 10 } = {}) => {
-  const gmail = client();
-  const { data } = await gmail.users.messages.list({
-    userId: 'me',
-    q,
-    maxResults: Math.min(Number(maxResults) || 10, 20),
-  });
-  const ids = (data.messages || []).map((m) => m.id);
-  return Promise.all(ids.map((id) => getEmail(id)));
-};
-
-const getEmail = async (id) => {
-  const gmail = client();
-  const { data } = await gmail.users.messages.get({ userId: 'me', id, format: 'full' });
-  const h = headersOf(data);
-  return {
-    id: data.id,
-    threadId: data.threadId,
-    from: h.from,
-    to: h.to,
-    subject: h.subject,
-    date: h.date,
-    snippet: data.snippet,
-    body: collectBody(data.payload),
-    attachments: attachmentsOf(data.payload)
-  };
-};
-const attachmentsOf = (part, out = []) => {
-  if (!part) return out;
-  if (part.body && part.body.attachmentId) {
-    out.push({ filename: part.filename, mimeType: part.mimeType, size: part.body.size, attachmentId: part.body.attachmentId });
-  }
-  (part.parts || []).forEach((p) => attachmentsOf(p, out));
-  return out;
-};
-
 
 const getAttachment = async (messageId, attachmentId) => {
-  const { data } = await client().users.messages.attachments.get({ userId: 'me', messageId, id: attachmentId });
-  return Buffer.from(data.data, 'base64url');
+  const mailbox = getCenterMailbox();
+  if (!mailbox) throw new ApiError(503, 'Microsoft Graph center mailbox is not configured');
+
+  const value = await graphRequest(
+    'center',
+    `/users/${encodeURIComponent(mailbox)}/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}/$value`
+  );
+  return Buffer.from(value);
 };
 
-const ensureLabel = async (name) => {
-  const gmail = client();
-  const { data } = await gmail.users.labels.list({ userId: 'me' });
-  const existing = (data.labels || []).find((label) => label.name === name);
+// Categories are stored on messages in the central mailbox.
+const ensureLabel = async (name) => name;
 
-  if (existing) return existing.id;
-
-  const { data: created } = await gmail.users.labels.create({
-    userId: 'me',
-    requestBody: {
-      name,
-      labelListVisibility: 'labelShow',
-      messageListVisibility: 'show',
-    },
-  });
-
-  return created.id;
-};
-
-const addLabelToMessages = async (messageIds, labelId) => {
+const addLabelToMessages = async (messageIds, categoryName) => {
   if (!messageIds.length) return;
+  const centerMailbox = getCenterMailbox();
+  if (!centerMailbox) throw new ApiError(503, 'Microsoft Graph center mailbox is not configured');
 
-  await client().users.messages.batchModify({
-    userId: 'me',
-    requestBody: {
-      ids: messageIds,
-      addLabelIds: [labelId],
-    },
-  });
+  for (const entry of messageIds) {
+    const messageId = entry && typeof entry === 'object' ? entry.id : entry;
+    if (!messageId) continue;
+
+    const escapedId = encodeURIComponent(messageId);
+    const message = await graphRequest(
+      'center',
+      `/users/${encodeURIComponent(centerMailbox)}/messages/${escapedId}?$select=categories`
+    );
+    const categories = Array.from(new Set([...(message.categories || []), categoryName])).filter(Boolean);
+    await graphRequest(
+      'center',
+      `/users/${encodeURIComponent(centerMailbox)}/messages/${escapedId}`,
+      { method: 'PATCH', body: { categories } }
+    );
+  }
 };
 
-module.exports = { getAuthUrl, handleCallback, initialize, hasRefreshToken, isConnected, listEmails, getEmail, isConfigured, attachmentsOf, getAttachment, toBase64Url, sendMail,
-  ensureLabel, addLabelToMessages
+module.exports = {
+  getAuthUrl,
+  handleCallback,
+  initialize,
+  hasRefreshToken,
+  isConnected,
+  listEmails,
+  getEmail,
+  isConfigured,
+  attachmentsOf,
+  getAttachment,
+  sendMail,
+  ensureLabel,
+  addLabelToMessages,
+  getStatus,
+  getCenterMailbox,
 };

@@ -6,7 +6,8 @@ const workOrderService = require('./workOrderService');
 const userRepository = require('../repositories/userRepository');
 const workOrderRepository = require('../repositories/workOrderRepository');
 
-const DEFAULT_QUERY = 'has:attachment {filename:pdf filename:docx} newer_than:1d';
+// Microsoft Graph import query; actual Graph filtering is implemented in emailService.listEmails.
+const DEFAULT_QUERY = '';
 const WO_FILENAME = /^WO(\d+).*\.((pdf)|(docx))$/i;
 const SUBJECT_WO = /\bWO(\d+)\b/i;
 
@@ -20,7 +21,12 @@ const sha256 = (buffer) =>
   crypto.createHash('sha256').update(buffer).digest('hex');
 
 const parseAttachment = async (message, attachment) => {
-  const buffer = await emailService.getAttachment(message.id, attachment.attachmentId);
+  const mailbox = attachment.mailbox || message.mailbox;
+  const buffer = await emailService.getAttachment(
+    message.id,
+    attachment.attachmentId,
+    mailbox
+  );
   const ext = path.extname(attachment.filename).toLowerCase();
 
   const fields = ext === '.docx'
@@ -48,14 +54,37 @@ const rejectionReason = (attachment, fields, filenameMatch) => {
   return null;
 };
 
-const runImportFromGmail = async ({
+const getTodayStartWibIso = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+
+  // Jakarta is UTC+07:00: 00:00 Jakarta = previous UTC date 17:00 UTC.
+  return new Date(Date.UTC(
+    Number(values.year),
+    Number(values.month) - 1,
+    Number(values.day),
+    -7,
+    0,
+    0
+  )).toISOString();
+};
+
+const runImportFromGraph = async ({
   q = DEFAULT_QUERY, max = 10, user, ip_address,
 } = {}) => {
+  const todayStart = getTodayStartWibIso();
+  const todayStartTime = new Date(todayStart).getTime();
   const processedLabel = 'WO_IMPORTED';
-  const labelId = await emailService.ensureLabel(processedLabel);
+  await emailService.ensureLabel(processedLabel);
   const messages = await emailService.listEmails({
-    q: `${q} -label:${processedLabel}`,
+    q,
     maxResults: max,
+    todayStart,
   });
   const result = { imported: [], skipped: [], failed: [] };
   const retryMessageIds = new Set();
@@ -63,12 +92,20 @@ const runImportFromGmail = async ({
 
   for (const message of messages) {
     const messageId = message.id;
+
+    const receivedTime = new Date(message.date).getTime();
+    if (!Number.isFinite(receivedTime) || receivedTime < todayStartTime) {
+      continue;
+    }
+
     let sender;
     try {
       const subjectMatch = String(message.subject || '').match(SUBJECT_WO);
       if(!subjectMatch) {
         result.skipped.push({
-          message_id: messageId, reason: 'subject tidak memenuhi format Work Order dengan benar',
+          mailbox: message.mailbox,
+          message_id: messageId,
+          reason: 'subject tidak memenuhi format Work Order dengan benar',
         });
         continue;
       }
@@ -233,18 +270,22 @@ const runImportFromGmail = async ({
   ]);
   const completedMessageIds = messages
     .filter((message) => !retryIds.has(message.id))
-    .map((message) => message.id);
+    .map((message) => ({ id: message.id, mailbox: emailService.getCenterMailbox() }));
 
   try {
-    await emailService.addLabelToMessages(completedMessageIds, labelId);
+    await emailService.addLabelToMessages(completedMessageIds, processedLabel);
   } catch (error) {
     for (const messageId of completedMessageIds) {
       result.failed.push({
-        message_id: messageId,
-        reason: `Failed to apply Gmail label ${processedLabel}: ${error.message}`,
+        mailbox: emailService.getCenterMailbox(),
+        message_id: messageId.id,
+        reason: `Failed to apply Microsoft Graph category ${processedLabel}: ${error.message}`,
       });
     }
   }
+
+  // Central mailbox category marking prevents successful/skipped messages from
+  // being scanned repeatedly after the current day gate.
 
   return {
     scanned: messages.length,
@@ -255,11 +296,11 @@ const runImportFromGmail = async ({
   };
 };
 
-const importFromGmail = async (options = {}) => {
+const importFromGraph = async (options = {}) => {
   const source = options.source || 'manual';
   const lease = await workOrderRepository.acquireGmailImportLease();
   if (!lease.acquired) {
-    console.warn('[GMAIL IMPORT] run not started', {
+    console.warn('[MICROSOFT GRAPH IMPORT] run not started', {
       source,
       pid: process.pid,
       reason: lease.reason,
@@ -275,7 +316,7 @@ const importFromGmail = async (options = {}) => {
   }
 
   const max = Math.min(Math.max(Number(options.max) || 20, 1), 20);
-  console.log('[GMAIL IMPORT] run started', {
+  console.log('[MICROSOFT GRAPH IMPORT] run started', {
     source,
     pid: process.pid,
     startedAt: lease.startedAt,
@@ -283,10 +324,10 @@ const importFromGmail = async (options = {}) => {
     maxMessages: max,
   });
   try {
-    return await runImportFromGmail({ ...options, max });
+    return await runImportFromGraph({ ...options, max });
   } finally {
     await workOrderRepository.releaseGmailImportLease(lease.client);
-    console.log('[GMAIL IMPORT] global lease released', {
+    console.log('[MICROSOFT GRAPH IMPORT] global lease released', {
       source,
       pid: process.pid,
       startedAt: lease.startedAt,
@@ -294,4 +335,5 @@ const importFromGmail = async (options = {}) => {
   }
 };
 
-module.exports = { importFromGmail };
+// Compatibility export for existing controller/cron imports.
+module.exports = { importFromGmail: importFromGraph, importFromGraph };

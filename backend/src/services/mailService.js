@@ -14,7 +14,7 @@ const escapeHtml = (value) =>
 
 const sendAccountCreated = async ({ to, username, roles, initialPassword }) => {
   if (!isConfigured()) {
-    return { sent: false, error: 'Gmail is not configured' };
+    return { sent: false, error: 'Email service is not configured or the mailbox is not connected' };
   }
 
   const loginUrl = process.env.APP_LOGIN_URL || 'http://localhost:5173/login';
@@ -62,7 +62,7 @@ const sendAccountCreated = async ({ to, username, roles, initialPassword }) => {
 
 const sendPasswordReset = async ({ to, username, resetUrl, expiresMinutes }) => {
   if (!isConfigured()) {
-    return { sent: false, error: 'Gmail is not configured' };
+    return { sent: false, error: 'Microsoft Graph is not configured or the mailbox is not connected' };
   }
 
   const appName = 'Firmware Custom';
